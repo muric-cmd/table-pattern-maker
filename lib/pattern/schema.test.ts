@@ -57,7 +57,8 @@ describe("PatternDocSchema", () => {
   it("rejects unknown keys on the doc, the room and objects", () => {
     expect(PatternDocSchema.safeParse({ ...emptyDoc(), extra: 1 }).success).toBe(false);
     expect(PatternDocSchema.safeParse({ ...emptyDoc(), room: { w: 1000, h: 600, z: 1 } }).success).toBe(false);
-    expect(PatternDocSchema.safeParse(docWith([{ ...wall("a", 0, 0), color: "red" }])).success).toBe(false);
+    const withExtraKey = { ...emptyDoc(), objects: [{ ...wall("a", 0, 0), color: "red" }] };
+    expect(PatternDocSchema.safeParse(withExtraKey).success).toBe(false);
   });
 
   it("rejects a room outside min/max", () => {

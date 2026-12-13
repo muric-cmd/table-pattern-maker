@@ -188,3 +188,22 @@ None.
 
 ## Notes
 - Plan refinement (2026-12-13): decisions D1–D13 above. These change the API compared with the first spec: `addGuest` now takes a `guest` object with a caller-supplied id, there is a new `guards.ts`, and `buildGuestList` has an optional `labels` parameter. The specs for 004 and 005 still describe `addGuest {tableId,name,note?}`, so the owner should update them (this task doesn't own those files).
+
+### Implementation notes (2026-12-13)
+- **Starting Git revision:** `ba0a6ca921b975fc01a06e72c1193d96b387c074`.
+- **Base branch:** this repo's default branch is `master`, not `main`. 000 is merged into `master`, and `task/001-domain-logic` started at `master`'s HEAD (D1 is satisfied in spirit).
+- **Public API details the spec left open** (004/005/008 should code against these):
+  - `Action` uses `type` as its discriminator, e.g. `{ type: 'move', id, x, y }`.
+  - `schema.ts` exports these types: `Guest`, `RoundTable`, `RectTable`, `Table`, `Wall`, `Area`, `PatternObject`, `ObjectKind`, `Room`, `PatternDoc`. It also exports the per-kind schemas, `RoomSchema` and an `isTable(obj)` type guard.
+  - `geometry.ts` exports the `Shape` (`{kind,x,y,w,h}`) and `Point` types. `overlaps`/`canPlace`/`findFreeSpot` accept any `Shape`.
+  - `guestList.ts` exports the `ExportLabels` and `GuestListOptions` types. `filename.ts` exports `ExportExtension = 'txt' | 'docx'`.
+- **Extra illegal case:** `addGuest` with a guest id that already exists on that table returns the same ref, because `removeGuest`/`editGuest` would otherwise hit both guests.
+- **Empty table layout** (PRD §7 shows no example): `Table no. 3:` / `` / `Guests: 0` / ``, the same structure as a non-empty table with no guest lines. **Owner: please confirm.**
+- **Blank text in stored data:** the export treats a blank table name or note as absent (no `()`), even if one somehow got saved.
+- **Slug:** it keeps Unicode combining marks (`\p{M}`) as well as letters and digits, so letters that stay decomposed after NFC keep their accents.
+- **`newId()`:** it falls back to `crypto.getRandomValues` (still a v4 UUID) when `crypto.randomUUID` is missing. `randomUUID` exists only in secure contexts, and `pnpm dev -H 0.0.0.0` over plain-http LAN is not one.
+- **Reducer:** every changed object is re-normalised (round, then drop blank optional text, then the zod trim/validate step, then min sizes) before `canPlace` and the number-uniqueness check. Resizing a wall into the other orientation (e.g. 200×16 → 16×200) is accepted because the short side is still 16.
+- **Schema:** as specified, the schema doesn't check min sizes, wall thickness, in-room or overlap. Only the reducer enforces those.
+- **`findFreeSpot`:** each ring's candidates are tried nearest first (Euclidean), so "nearest free spot" holds inside a ring too. Worst case (4000×4000 room fully covered by 300 objects, result `null`) is about 330 ms on a desktop. Normal cases return almost immediately.
+- **Tooling:** `@vitest/coverage-v8@^5.1.2` matches vitest 5.1.2. The coverage config excludes `*.test.ts` and the shared test fixture `lib/pattern/fixtures.test-utils.ts`. Coverage is 100% lines on `lib/pattern` + `lib/export`.
+- **Still open (from the plan note above):** the specs for 004 and 005 still describe `addGuest {tableId,name,note?}`, so the owner should update them to `addGuest {tableId, guest:{id,name,note?}}`.
