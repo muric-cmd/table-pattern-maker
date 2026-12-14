@@ -17,7 +17,7 @@
 
 ## Spec
 1. Pre-flight: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e` are all green on `main`.
-2. Check that `/dev/editor` and `/test-login` return 404 under `pnpm build && pnpm start`.
+2. Check that `/dev/editor` returns 404 under `pnpm build && pnpm start`. (There is no `/test-login` route: 003 D9 logs in E2E users by cookie injection.)
 3. Check that no secrets are committed (`git grep -n "service_role\|sb_secret"` finds nothing).
 4. Write the manual Vercel steps below into SETUP.md.
 

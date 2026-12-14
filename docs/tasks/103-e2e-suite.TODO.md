@@ -21,6 +21,8 @@
 - `full-flow.spec.ts` automates every PRD §17 item except the real Google login (it uses the A8 email test user).
 - Coverage matrix: add a table in `e2e/README.md` mapping each FR-xx to its spec(s). Every FR must have at least one row.
 - CI (`ci.yml`, GitHub Actions, free tier): on push/PR, `pnpm/action-setup` + Node LTS (`cache: pnpm`) → `pnpm install --frozen-lockfile` → `pnpm lint` → `pnpm typecheck` → `pnpm test` → `pnpm build` → `pnpm exec playwright install --with-deps chromium` → `pnpm e2e`. Supabase dev env comes from repository secrets. Upload the Playwright HTML report as an artifact on failure.
+- Shared test users (from 003): `e2e/dashboard.spec.ts` deletes **all** of user A's patterns before each test and runs serially (`--workers=1`). Signing out through the app revokes that user's session everywhere (Supabase `signOut` default scope), so the helper must `forgetSession()` after it. In the full suite, either run `dashboard.spec.ts` in its own serial project ordered before or after the others, or give it a dedicated test user (e.g. a user C plus `E2E_USER_C_*` keys). Never let it run in parallel with another spec that uses A.
+- Reuse `loginAs()`, `deleteAllPatterns()` and `createPatternAs()` from `e2e/helpers/` (003) when building `e2e/fixtures.ts`. Don't add a second login mechanism.
 - Flakiness: no `waitForTimeout`. Use web-first assertions. Set `retries: 2` in CI only.
 
 ## Out of scope
