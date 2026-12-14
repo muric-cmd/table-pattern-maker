@@ -21,6 +21,7 @@
   - "Number" uses `Input type="number"` (inputMode numeric). On blur or Enter it dispatches `updateTable {number}`. If rejected (duplicate or < 1), it shows the inline error "Number {n} is already used" in red text and reverts the input.
   - "Name (optional)" uses `Input`, max 40, and dispatches on blur.
 - **Add guest row** (sticky at the top of the list): a name `Input` (autofocus when the sheet opens, `enterKeyHint="done"`) and an **Add** button. Enter or Add dispatches `addGuest`, clears the input and **keeps focus** so the next name can be typed immediately. A blank name does nothing. The 51st guest shows the inline message "Max 50 guests per table".
+- **Guest action shape:** The sheet creates `guestId = newId()` and dispatches `editorReducer(doc, { type: "addGuest", tableId, guest: { id: guestId, name, ...(note ? { note } : {}) } })`. Callers supply the guest id; the reducer does not create ids. Trim and validation remain in 001.
 - **Guest list:** guests in entry order. Each `GuestRow` shows the name, and the note in a smaller muted font if present. Tapping a row expands inline editing: a name Input, a note `Textarea` (placeholder "Note (optional), e.g. vegetarian", max 200), Save, Remove (no confirm; it is a small action) and Cancel.
 - **Footer:** the guest count "{n} guests", plus Rotate 90° and Delete table (with an AlertDialog that says how many guests will be removed). These reuse the 004 actions.
 - In readOnly mode this component is **not** used (the viewer has its own list in 007).
@@ -29,7 +30,7 @@
 Moving guests between tables, drag-and-drop, bulk paste of names, capacity, sorting guests, guest search.
 
 ## Tests to write first
-- `TableSheet.test.tsx`: Add + Enter adds a guest and the input stays focused and empty. A blank name is ignored. A duplicate number shows the error and `onChange` is not called with a changed number. Editing a note updates the doc.
+- `TableSheet.test.tsx`: Add + Enter dispatches `{ type: "addGuest", tableId, guest: { id, name, note? } }` with a caller-created guest id, and the input stays focused and empty. A blank name is ignored. A duplicate number shows the error and `onChange` is not called with a changed number. Editing a note updates the doc.
 - `e2e/guests.spec.ts` on `/dev/editor` (mobile): add a table, tap it, add "Ana", "Marko", "Jovan" using only the keyboard Enter. Add the note "vegetarian" to Ana. Remove Jovan. Close the sheet, and the canvas shows "👤 2". Set the second table's number to 1 and see the error.
 
 ## Acceptance criteria

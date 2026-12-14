@@ -23,6 +23,7 @@
 
 ## Spec
 **Props:** `Editor({ doc, onChange, readOnly = false, onTableTap? })`. The component is controlled: every user action builds an `Action`, calls `editorReducer(doc, action)`, and if `next === doc` shows the rejection feedback, otherwise calls `onChange(next)`. `onTableTap(tableId)` is called when a table is tapped (005 opens the sheet from it; in read-only mode the viewer uses it in 007).
+Guest actions are owned by 005: 001 defines `addGuest` as `{ type: "addGuest", tableId, guest: { id, name, note? } }`; 005 supplies the guest `id` and passes the complete `Guest` object to the reducer.
 
 **Layout (mobile-first):** a full-height flex column.
 - The canvas fills the remaining space.
