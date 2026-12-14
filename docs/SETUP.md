@@ -66,7 +66,14 @@ select has_function_privilege('anon', 'public.get_shared_pattern(text)', 'execut
    E2E_USER_B_EMAIL=...
    E2E_USER_B_PASSWORD=...
    ```
-The app itself never shows an email/password form. Email sign-in exists only for automated tests on **dev**.
+The app itself never shows an email/password form, and it has **no test-login route**. Email sign-in exists only for automated tests on **dev**.
+
+How E2E login works: `loginAs(page, 'A' | 'B')` (`e2e/helpers/login.ts`) reads `.env.test.local`, signs in with email/password inside the Playwright process (`@supabase/ssr`, in-memory cookie jar), and copies the resulting auth cookies into the browser context. It refuses to run if `E2E_SUPABASE_URL` is not the dev URL from `.env.local.example`, and it names any missing `E2E_*` key. `.env.local` must point at the same dev project, or the app won't accept the cookies.
+
+Run the dashboard spec on its own, serially (it deletes all of user A's patterns before each test):
+```
+pnpm exec playwright test e2e/dashboard.spec.ts --workers=1
+```
 
 ## 7. Supabase MCP
 The MCP is connected **read-only** to the **dev** project. Never run writes or migrations through it, and never connect it to production.
