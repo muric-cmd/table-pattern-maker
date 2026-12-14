@@ -207,3 +207,23 @@ None.
 - **`findFreeSpot`:** each ring's candidates are tried nearest first (Euclidean), so "nearest free spot" holds inside a ring too. Worst case (4000×4000 room fully covered by 300 objects, result `null`) is about 330 ms on a desktop. Normal cases return almost immediately.
 - **Tooling:** `@vitest/coverage-v8@^5.1.2` matches vitest 5.1.2. The coverage config excludes `*.test.ts` and the shared test fixture `lib/pattern/fixtures.test-utils.ts`. Coverage is 100% lines on `lib/pattern` + `lib/export`.
 - **Still open (from the plan note above):** the specs for 004 and 005 still describe `addGuest {tableId,name,note?}`, so the owner should update them to `addGuest {tableId, guest:{id,name,note?}}`.
+
+## Manual QA
+Reviewed 2026-12-13 against `ba0a6ca...e3f344c`. Every acceptance criterion was verified by automated checks (no FAIL):
+
+| Acceptance criterion | Verdict | Evidence |
+|---|---|---|
+| All listed tests pass under `pnpm test` | PASS | `pnpm test:coverage` (runs `vitest run`): 9 files, 168 tests passed. Every case in "Tests to write first" has a matching test in `lib/pattern/*.test.ts` / `lib/export/*.test.ts`. |
+| ≥ 95% line coverage on `lib/pattern` + `lib/export` | PASS | Coverage report: 100% lines (167/167), 99.53% statements, 98.25% branches. |
+| No react/konva/react-konva/`@supabase/*`/docx imports | PASS | `grep -rnE "from ['\"](react\|konva\|react-konva\|@supabase/\|docx)" lib/pattern lib/export` found no matches. |
+| Reducer never mutates its input and returns the same ref for every listed illegal action | PASS | `ops.test.ts` runs 47 illegal cases on deep-frozen docs (`toBe(input)`) plus a mutation-snapshot test. A throwaway probe also returned the same ref for Infinity/NaN coordinates, number 10000/NaN, a 51-guest `add`, an unknown key, a 16×16 wall, a NaN room and a table on a wall or NO SPACE area. Legal results still parse with `PatternDocSchema`. |
+| English export byte-identical to PRD §7, labels from `t()` | PASS | The `guestList.test.ts` "PRD §7 fixture byte-for-byte" test uses the default labels; `defaultExportLabels()` matches the `t()` keys. |
+| Public API signatures match the spec | PASS | `pnpm typecheck` is clean, and `tsconfig` includes the test files, which call every public function with the spec's signatures. |
+
+Manual steps for the human: **none**. This task has no UI.
+
+Uncertainties and observations (not defects):
+1. **Empty-table layout** (`Table no. 3:` / `` / `Guests: 0` / ``) is the implementer's reading of PRD §7. **Confirmed by the owner (2026-12-13).**
+2. **Wall resize can change orientation** (200×16 → 16×200 is accepted). It follows the "short side = 16" rule, but FR-08 says "resized along its length only". **Owner decision (2026-12-13): flipping is fine.** A wall resize may change its orientation, and no change is needed in 001 or 004.
+3. After `pnpm test:coverage`, `pnpm lint` reports 2 warnings from the generated `coverage/` folder (it is in `.gitignore`, but ESLint doesn't ignore it). These are warnings, not errors. Consider adding `coverage/**` to the ESLint ignores in a later task.
+4. Open from Notes: the 004/005 specs must use `addGuest {tableId, guest:{id,name,note?}}`. The owner updated those two files on purpose (2026-12-13).
