@@ -6,6 +6,7 @@ import {
   clampScale,
   fitView,
   isFullyVisible,
+  pinchView,
   screenToWorld,
   viewCentre,
   worldToScreen,
@@ -108,5 +109,24 @@ describe("isFullyVisible / centreOn", () => {
   it("viewCentre returns the world point at the middle of the viewport", () => {
     const centre = viewCentre({ scale: 2, x: -100, y: 50 }, viewport);
     expect(centre).toEqual({ x: 150, y: 50 });
+  });
+});
+
+describe("pinchView", () => {
+  it("zooms by the finger distance ratio around the pinch centre and follows the centre", () => {
+    const view: View = { scale: 1, x: 0, y: 0 };
+    const from = { centre: { x: 100, y: 100 }, dist: 100 };
+    const to = { centre: { x: 110, y: 90 }, dist: 150 };
+    const next = pinchView(view, from, to);
+    expect(next.scale).toBeCloseTo(1.5);
+    const world = screenToWorld(view, from.centre);
+    const now = worldToScreen(next, world);
+    expect(now.x).toBeCloseTo(110);
+    expect(now.y).toBeCloseTo(90);
+  });
+
+  it("clamps the scale", () => {
+    const next = pinchView({ scale: 0.3, x: 0, y: 0 }, { centre: { x: 0, y: 0 }, dist: 200 }, { centre: { x: 0, y: 0 }, dist: 20 });
+    expect(next.scale).toBe(MIN_SCALE);
   });
 });

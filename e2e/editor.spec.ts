@@ -70,9 +70,10 @@ test("2. NO SPACE area blocks a dropped table, which snaps back with a toast", a
   await expect.poll(async () => (await readDoc(page)).objects.find((o) => o.id === areaId)?.noSpace).toBe(true);
   await done(page);
 
-  const tableRect = await mustRect(page, tableId);
-  await tapAt(page, centre(tableRect), touch);
+  await tapAt(page, centre(await mustRect(page, tableId)), touch);
   await expect(button(page, "Delete")).toBeVisible();
+  // Measured after selecting: the selection outline is wider than the normal one.
+  const tableRect = await mustRect(page, tableId);
   const before = await readDoc(page);
 
   await dragFrom(page, centre(tableRect), centre(await mustRect(page, areaId)), touch);
