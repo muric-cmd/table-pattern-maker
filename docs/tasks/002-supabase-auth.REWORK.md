@@ -176,6 +176,7 @@
 - **AC6:** the build output marks `/` as **○ (Static)** (`/patterns` ◐, `/auth/*` ƒ). None of the 10 JS chunks that `.next/server/app/index.html` references contain `konva` or `docx`, and no chunk in `.next/static` contains `konva`.
 - **DoD:** lint clean · typecheck clean · Vitest 187/187 · build green · `playwright test e2e/auth.spec.ts` 21/21 (3 projects).
 - **Not verified by the agent:** the signed-in Google check (AC1). It needs the human's Google account. Human: run `pnpm dev`, sign in with Google, and confirm `/patterns` shows "Signed in as <email>" with no error overlay. Then do the AC8 steps.
+- **Human sign-off (2026-12-13):** the human reports that all manual tests pass. That covers AC1 (Google sign-in shows "Signed in as <email>" on `/patterns`, sign-out works) and the manual parts of AC2–AC5, AC7 and AC8, including the `rls.sql` run.
 
 ## Review findings
 Reviewed 2026-12-13 against `54f1e0d...428296b`. Checks run: `pnpm typecheck` (clean), `pnpm lint` (clean), `pnpm test` (10 files, 187 tests passed), `git grep`, Supabase MCP (read-only), and a throwaway `scripts/verify.ts` (deleted).
