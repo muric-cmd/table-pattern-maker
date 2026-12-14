@@ -42,7 +42,7 @@ async function PatternPlaceholder({ params }: Pick<PageProps<"/patterns/[id]">, 
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <h1 className="font-heading text-2xl font-semibold break-words">{data.title}</h1>
+      <h1 className="font-heading text-2xl font-semibold wrap-anywhere">{data.title}</h1>
       <p className="text-muted-foreground">{t("placeholder.editorSoon")}</p>
     </div>
   );

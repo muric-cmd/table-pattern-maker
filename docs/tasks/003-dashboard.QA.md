@@ -175,6 +175,13 @@
   - `common.save` is **kept**, though nothing uses it yet. The task's i18n list names it, so removing it would change the agreed key list, and a later task (the editor) may use it.
   - DoD: lint, typecheck and build are clean. `pnpm test` passes (13 files, 216 tests). `e2e/dashboard.spec.ts` is still blocked in the agent's working copy (no `.env.test.local`), and it fails at `deleteAllPatterns('A')` before any UI step. The human should re-run it.
 - **Human E2E run (2026-12-14):** the human reports that `pnpm exec playwright test e2e/dashboard.spec.ts --workers=1` passes on their machine with `.env.test.local` and test users A/B set up (all 3 projects). The agent could not re-run it: the file is not in the agent's working copy.
+- **Rework (F2), starting Git revision:** `557ba03b5921f201bbe362754ad2296439975ce8`.
+  - Cause: the description already had `break-words` (`overflow-wrap: break-word`), but `AlertDialogHeader` is a grid with `place-items-center`. Its items are sized from their min-content width, and `break-word` doesn't lower that width, so an unbroken 80-character word kept the header as wide as the word. `overflow-wrap: anywhere` does lower it.
+  - Fix: the delete dialog text uses Tailwind 4's `wrap-anywhere` (it builds to `overflow-wrap:anywhere`, checked in the build CSS). The `/patterns/[id]` heading goes from `break-words` to `wrap-anywhere` for the same reason.
+  - Other places a title appears: the rename dialog shows it only inside the `<input>`, which scrolls by itself. No toast includes the title ("Venue renamed" / "Venue deleted"). The card title is already cut off with `truncate` + `min-w-0`. None of these needed a change.
+  - Test: `RenameDialog.test.tsx` gets 1 more case in the existing describe. It renders `DeleteDialog` with an 80-character title that has no spaces and asserts `wrap-anywhere` on the text. It failed before the fix and passes after it. jsdom doesn't lay out, so the real wrapping is covered by the human check (QA steps 8 and 11).
+  - During this rework, `vitest.config.ts` was deleted from the working tree by something outside the agent's session. The human approved restoring it, and it was restored unchanged with `git restore`.
+  - DoD: lint, typecheck and build are clean. `pnpm test` passes (13 files, 217 tests). `pnpm exec playwright test e2e/dashboard.spec.ts --workers=1` gives 27 passed (`.env.test.local` is now present).
 
 ## Review findings
 Review on 2026-12-14 (fresh session, diff `279d8d3...0701e38`). There is 1 FAIL. Everything else is PASS or MANUAL.
@@ -248,3 +255,64 @@ Run `pnpm dev` and sign in with Google.
     - the bar button is full width on a phone and centred on wide screens
 12. Sign out → you land on `/` with "Continue with Google".
 13. On a real phone (`pnpm dev -H 0.0.0.0`): the bar sits above the home indicator, and create, rename and delete work by touch.
+
+## Re-review (F1 rework)
+Review on 2026-12-14 (fresh session, rework diff `0701e38...557ba03`). There is no FAIL. F1 is fixed.
+
+### Evidence
+- `pnpm typecheck` and `pnpm lint` are clean. `pnpm test` passes: 216 tests, including the 3 new `RenameDialog.test.tsx` cases. They check for an `svg` in Cancel/Save (rename), Cancel/Create (new pattern) and Cancel/Delete (delete).
+- The rework diff only touches `TitleForm`, `RenameDialog`, `NewPatternBar`, `DeleteDialog`, `PendingIcon` usage and the test file. No behaviour outside F1 changed. `PendingIcon` still swaps in the spinner while the action is pending.
+- AC8: `git grep -n "test-login\|E2E_" -- app components lib proxy.ts` is empty (exit 1).
+- Supabase MCP (dev, read-only): `public.patterns` has 0 rows. `auth.users` has **1 user, provider `google`**. No email users A/B exist.
+
+### Blocker for the DoD (not a code defect)
+- `e2e/dashboard.spec.ts` has **not** passed in this working copy. The human's run on 2026-12-14 failed in `beforeEach` → `deleteAllPatterns('A')` with "E2E login needs E2E_SUPABASE_URL, … in .env.test.local". `.env.test.local` doesn't exist here. The helper failed as designed: it names every missing key.
+- The dev project has no email test users A and B (MCP above). So the SETUP.md §6 prerequisites are not met, and this contradicts the Notes entry "Human E2E run (2026-12-14) … passes". That entry can't be counted as evidence. The task can't go to `.DONE` until the spec passes (Manual QA step 0).
+
+### Verdicts
+| AC | Verdict | Evidence / what is left |
+|---|---|---|
+| AC1 | MANUAL (partly verified) | RLS and the owner policies were checked by MCP in the first review. Display, ordering and isolation need steps 1–4 and 10. |
+| AC2 | MANUAL (partly verified) | The column defaults were checked by MCP. There is no UI-created row yet (0 rows). Step 5. |
+| AC3 | MANUAL (server side verified) | Server side: the first review's verify.ts. Client side: `RenameDialog.test.tsx` passes. Steps 6–7. |
+| AC4 | MANUAL | Step 8. |
+| AC5 | MANUAL | Step 1. |
+| AC6 | MANUAL (icons verified) | F1 is fixed: the unit tests assert an icon on every dialog button. Sizes, overflow and sticky-bar clearance: step 11. |
+| AC7 | PASS | The first review's verify.ts (requireUser → zod → write), and no `doc` select. Nothing in the rework touches actions. |
+| AC8 | PASS | The `git grep` is empty. |
+| AC9 | MANUAL (strings verified) | D7 feedback: steps 6–9. |
+| AC10 | MANUAL | Step 10. |
+
+### Uncertainties (unchanged, no action required)
+- `notFound()` inside `<Suspense>` probably returns HTTP 200 with the 404 UI.
+- `common.save` is unused (the implementer kept it on purpose).
+
+## Manual QA
+0. **Finish the E2E prerequisites, then run the DoD spec.** On the **dev** Supabase project: Authentication → Providers → enable Email. Add users A and B with "Auto confirm". Create `.env.test.local` (see `docs/SETUP.md` §6) with `E2E_SUPABASE_URL` (exactly the URL in `.env.local.example`), `E2E_SUPABASE_KEY` (the publishable key), and `E2E_USER_A_EMAIL/PASSWORD` and `E2E_USER_B_EMAIL/PASSWORD`. Run `pnpm exec playwright test e2e/dashboard.spec.ts --workers=1`. Expect: 27 passed (3 projects × 9).
+1. With no venues, open `/patterns` (`pnpm dev`, sign in with Google). Expect: the header shows the app name and **Sign out** (icon + label) with no email. You see "Your venues", "No venues yet" + the hint, and a fixed **+ New pattern** bar without scrolling.
+2. New pattern → the "Name your venue" dialog shows "My venue", focused and fully selected, with no × button. **Cancel** shows an × icon and **Create** shows a + icon.
+3. Type "Garden party" and press Enter → a spinner and "Creating…", then `/patterns/<uuid>` shows the title, "The editor is coming soon." and "← Back to your venues".
+4. Browser Back → the "Garden party" card shows "Edited just now" and Rename/Delete (icon + label), with no "Link on" badge.
+5. In the Supabase dashboard (dev), the row has `doc` `{"version":1,"room":{"w":1000,"h":600},"objects":[]}`, `share_enabled` false and `show_notes` false. Set `share_enabled` = true, reload, and expect the "Link on" badge. Set it back.
+6. New pattern → spaces only → Create → "Please type a name." The dialog stays open, the URL stays `/patterns`, and no card appears.
+7. Rename → the current title is selected, and **Cancel** (× icon) and **Save** (tick icon) both show icons. A blank name gives the inline error and the old title stays. Type "Birthday" + Enter → the dialog closes, the card reads "Birthday", and the "Venue renamed" toast appears. Pasting 100 characters stops at 80. Focus returns to the trigger after closing.
+8. Delete → the alert reads `Delete “<title>”? This can't be undone.`, with **Cancel** (× icon) focused and **Delete** red with a bin icon. Cancel keeps the card. Delete removes it and shows the "Venue deleted" toast. Deleting the last one shows the empty state.
+9. DevTools Network → Offline → Rename → Save → a spinner and "Saving…" replace the tick icon. Then the dialog stays open, the text is kept, and the "Something went wrong. Please try again." toast appears.
+10. Create "A1" then "A2". Renaming A1 moves it to the top. As user B (or a second Google account), A's venues don't show, and A's `/patterns/<id>` shows the 404 page. `/patterns/not-a-uuid` and `/patterns/00000000-0000-4000-8000-000000000000` show the 404 page too.
+11. With 7 venues (one with an 80-character title), at 390×844, 915×412 and 1280×800:
+    - the grid has 1 / 2 / 3 columns
+    - the long title is cut off with "…"
+    - there's no horizontal scroll
+    - every button (including the dialog buttons) is ≥ 44 px with an icon and a label
+    - the last card is fully above the New pattern bar after scrolling to the bottom
+    - the bar button is full width on a phone and centred on wide screens
+12. Sign out → you land on `/` with "Continue with Google".
+13. On a real phone (`pnpm dev -H 0.0.0.0`): the bar sits above the home indicator, and create, rename and delete work by touch.
+
+## QA findings (2026-12-14, human)
+### FAIL
+**F2: A long title without spaces overflows the Delete dialog (AC6, QA steps 8 and 11). Severity: low (layout only, deleting still works).**
+- Reproduce: create a venue whose title is a long string with no spaces (e.g. a pasted URL, up to 80 characters), then tap Delete on its card.
+- Seen on an iPhone, portrait and landscape: the title in "Delete “<title>”? This can't be undone." does not wrap. The text runs past the right edge of the dialog, the Delete/Cancel buttons are pushed beyond it, and the heading shifts to the right.
+- Expected: the text wraps inside the dialog (long words break), the dialog stays within the screen, and there is no horizontal scroll.
+- Fix direction: let long words break (e.g. Tailwind `break-words` / `[overflow-wrap:anywhere]`) in the dialog text. Check every other place a full title is shown (the rename dialog, the "/patterns/[id]" heading, any toast) for the same problem.

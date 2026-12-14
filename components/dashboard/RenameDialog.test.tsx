@@ -80,4 +80,12 @@ describe("RenameDialog", () => {
       expect(button.querySelector("svg"), name).not.toBeNull();
     }
   });
+
+  it("lets a long title without spaces wrap in the delete dialog", () => {
+    const longTitle = "x".repeat(80);
+    render(<DeleteDialog id={ID} title={longTitle} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const text = within(screen.getByRole("alertdialog")).getByText(longTitle, { exact: false });
+    expect(text).toHaveClass("wrap-anywhere");
+  });
 });

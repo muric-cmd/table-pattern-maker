@@ -51,7 +51,7 @@ export function DeleteDialog({ id, title }: Props) {
           <input type="hidden" name="id" value={id} />
           <AlertDialogHeader>
             <AlertDialogTitle>{t("dashboard.delete.title")}</AlertDialogTitle>
-            <AlertDialogDescription className="text-base break-words">
+            <AlertDialogDescription className="text-base wrap-anywhere">
               {t("dashboard.delete.confirm", { title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
