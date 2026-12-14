@@ -206,3 +206,38 @@ Reviewed 2026-12-13 against `54f1e0d...428296b`. Checks run: `pnpm typecheck` (c
 | AC6 | NOT VERIFIED | Needs `pnpm build` (not allowed for the reviewer). U3. |
 | AC7 | MANUAL (grep parts PASS) | `git grep -n -i "service_role\|sb_secret"` only matches task docs quoting the command (`002`, `009`), not code or config. A grep for JSX text literals in `app/` and `components/auth/` found none, and all UI text uses `t()`. Touch targets: at 390 px, measure the Continue with Google and Sign out buttons in DevTools → both ≥ 44 px tall (the classes give `h-12` = 48 px). |
 | AC8 | MANUAL | `redirectWithSession` copies every session cookie plus the cache headers, following the `@supabase/ssr` `setAll` pattern. Nothing runs between `createServerClient` and `getClaims()`. Steps (after F1 is fixed): sign in, reload `/patterns` → still signed in. Leave the tab past the JWT expiry (default 1 h) or delete the `sb-…-auth-token` access part in DevTools, then open `/` → redirected to `/patterns`, still signed in, and DevTools → Network shows `Set-Cookie: sb-…` on the 307. |
+
+## Review (round 2)
+Reviewed 2026-12-13 against `428296b...6e98f4c` (rework diff: only `lib/auth/requireUser.ts` and this file). Checks run: `pnpm typecheck` (clean), `pnpm lint` (clean), `pnpm test` (187/187 passed), `git grep`, Supabase MCP (read-only), a throwaway `scripts/verify.ts` (deleted, tree clean), and a read of the existing `.next` output. I did not run `pnpm build` myself. The `.next` output is from 23:46:18, which is after the last change to `requireUser.ts` (23:45:26). No source file changed after that build.
+
+### F1: fixed (code + docs; the signed-in render still needs a human)
+`requireUser()` now calls `await connection()` before `createClient()`/`getUser()`. `functions/connection.md` says code after it is "excluded from prerendering", so supabase-js's `Date.now()` no longer runs in the per-session runtime prerender. `next.config.ts` is unchanged. In the build output, `/patterns` has a `postponed` state (◐): the shell prerenders with "Loading…" and the auth part is left for request time. Only a signed-in browser visit can confirm that the error overlay is gone (Manual QA step 1).
+
+### Confirmed defects
+None.
+
+### Uncertainties
+- **U1 (closed):** the build artifacts for the fixed code exist, and `/patterns` was prerendered as partial without a build error.
+- **U2 (still human-only):** `rls.sql` rolls back and leaves no trace, so the MCP can't confirm it ran. The human sign-off says it ran clean. Note: the deployed `get_shared_pattern` md5 is now `d8b79a63…`, not the `9a4aa756…` recorded in round 1. I checked: it equals the migration file's body with CRLF line endings (pasted from Windows), so the logic is identical. The round-1 hash was probably computed with different line endings.
+- **U3 (closed):** see AC6.
+
+### Verdict per acceptance criterion
+| AC | Verdict | Evidence / reason |
+|---|---|---|
+| AC1 | MANUAL | The fix is in place (see F1). A real Google login is needed. The human reported a pass on 2026-12-13. Manual QA step 1. |
+| AC2 | MANUAL | `lib/auth/routes.test.ts` is green (part of 187/187). The live proxy redirects need a browser. Manual QA step 2. |
+| AC3 | MANUAL | Manual QA step 3. |
+| AC4 | MANUAL (MCP part PASS) | `list_tables` → `public.patterns`, `rls_enabled: true`. `pg_policies` → 4 policies (SELECT, INSERT, UPDATE, DELETE), all `{authenticated}`, all `owner_id = (SELECT auth.uid())`. UPDATE has USING and WITH CHECK. 0 anon policies, 0 anon table grants. `has_function_privilege` execute: anon = true, authenticated = true. `prosecdef` = true, `search_path=""`, 1 trigger, the `patterns_owner_id_idx` index exists. The function body matches the migration file (CRLF-normalised md5 `d8b79a63…`). Remaining: the `rls.sql` run (Manual QA step 4). |
+| AC5 | MANUAL (no-session part PASS) | `scripts/verify.ts` (key `sb_publishable_…`, session `null`): `rpc('get_shared_pattern', {p_token:'no-such-token-xyz'})` → `{"data":null,"error":null}`. `from('patterns').select()` and `.insert()` → `42501 permission denied for table patterns`. The off, stripped and notes-on shapes are checked by `rls.sql` (Manual QA step 4). |
+| AC6 | PASS | `.next/server/app/index.meta` has no `postponed` key (fully static). `patterns.meta` has one (◐). `.next/diagnostics/route-bundle-stats.json` lists 9 first-load chunks for `/`. Each chunk referenced by `index.html` has 0 matches for `konva` and 0 for `docx`. No file under `.next/static` contains `konva`. Caveat: this is the implementer's build output, read by me. I did not rebuild. |
+| AC7 | MANUAL (grep parts PASS) | `git grep -n -i "service_role\|sb_secret"` only matches task docs (`002`, `009`). No JSX text literals or hard-coded `aria-label`/`title`/`placeholder` strings in `app/page.tsx`, `app/patterns/page.tsx` or `components/auth/*`. All text uses `t()`, including the toast. Touch targets: Manual QA step 5. |
+| AC8 | MANUAL | The code path is unchanged since round 1. Manual QA step 6. |
+
+## Manual QA
+Prerequisites: Manual steps 1–4 are done, `pnpm dev` is running, and you use a desktop browser with DevTools.
+1. **AC1:** open `http://localhost:3000/` and tap **Continue with Google**. → The Google account chooser appears. Pick an account. → You land on `/patterns` and see "Signed in as <your email>", with **no** Next.js error overlay ("Blocking Route" / `Date.now()`). Tap **Sign out**. → You land on `/`. Open `/patterns`. → You are redirected to `/`.
+2. **AC2:** while signed out, open `/patterns` and then `/patterns/abc`. → Both end on `/`. Open `/v/anything`. → A 404 page, with no redirect. Sign in, then type `/` in the address bar. → You land on `/patterns`.
+3. **AC3:** while signed out, open `/auth/callback`, then `/auth/callback?code=bogus`. → Both end on `/?error=auth`, showing "Sign-in didn't work. Please try again." above an enabled **Continue with Google** button. Start a Google login and press Back/Cancel on the Google screen. → Same result. Tap the button again. → The Google chooser opens.
+4. **AC4/AC5:** Supabase dev → SQL editor → paste `supabase/tests/rls.sql` → Run. → No exception is raised, and the last row reads `PASS: all RLS and get_shared_pattern checks succeeded`.
+5. **AC7 (touch targets):** in DevTools at 390 px wide, check the height of **Continue with Google** on `/` and **Sign out** on `/patterns`. → Both are at least 44 px (expected 48 px). Then check at 915×412 and on desktop: the button is fully visible without scrolling.
+6. **AC8:** sign in and reload `/patterns`. → You are still signed in. Wait until the access token expires: the default is 1 h. To make it quicker, lower the access-token expiry in the dev project's Auth settings (e.g. 60 s), sign in again, and restore the setting afterwards. Don't delete the `sb-…-auth-token` cookie: it holds both tokens, so deleting it just signs you out. Then open `/`. → You are redirected to `/patterns`, still signed in, and DevTools → Network shows `Set-Cookie: sb-…` on the 307 response.
