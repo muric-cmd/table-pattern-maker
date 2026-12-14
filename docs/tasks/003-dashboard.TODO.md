@@ -169,3 +169,4 @@
 - **E2E session note:** signing out through the app revokes user A's session everywhere (supabase `signOut` default scope). The sign-out test runs last and calls `forgetSession('A')`. Each Playwright project runs in its own worker, so the next project signs in fresh.
 - **Not verified by the agent:** none of the signed-in UI was rendered in a browser. That needs a session, so it needs `.env.test.local` or a Google login. The 390 / 915×412 / desktop hand check, focus returning to the trigger, and the AC6 measurements are left for the E2E run and the human check.
 - **For 009:** because of D9, `/test-login` never exists, so the 404 check passes trivially and can be dropped.
+- **Human E2E run (2026-12-14):** the human reports that `pnpm exec playwright test e2e/dashboard.spec.ts --workers=1` passes on their machine with `.env.test.local` and test users A/B set up (all 3 projects). The agent could not re-run it: the file is not in the agent's working copy.
