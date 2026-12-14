@@ -1,5 +1,7 @@
 "use client";
 
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useActionState, useId, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/app/patterns/actions";
@@ -17,6 +19,7 @@ type Props = {
   initialTitle: string;
   patternId?: string;
   submitLabel: MessageKey;
+  submitIcon: IconSvgElement;
   pendingLabel: MessageKey;
   inputRef: RefObject<HTMLInputElement | null>;
   onSuccess: () => void;
@@ -25,7 +28,8 @@ type Props = {
 // The name field shared by the create and rename dialogs. Lives inside DialogContent,
 // so it remounts (fresh value, no stale error) each time the dialog opens.
 export function TitleForm(props: Props) {
-  const { action, initialTitle, patternId, submitLabel, pendingLabel, inputRef, onSuccess } = props;
+  const { action, initialTitle, patternId, submitLabel, submitIcon, pendingLabel, inputRef, onSuccess } =
+    props;
   const [title, setTitle] = useState(initialTitle);
   const inputId = useId();
   const errorId = useId();
@@ -74,12 +78,15 @@ export function TitleForm(props: Props) {
       <DialogFooter>
         <DialogClose
           disabled={pending}
-          render={<Button type="button" variant="outline" className="h-12 px-5 text-base" />}
+          render={
+            <Button type="button" variant="outline" className="h-12 gap-2 px-5 text-base" />
+          }
         >
+          <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" aria-hidden />
           {t("common.cancel")}
         </DialogClose>
         <Button type="submit" disabled={pending} className="h-12 gap-2 px-5 text-base">
-          <PendingIcon pending={pending} />
+          <PendingIcon pending={pending} icon={submitIcon} />
           {pending ? t(pendingLabel) : t(submitLabel)}
         </Button>
       </DialogFooter>

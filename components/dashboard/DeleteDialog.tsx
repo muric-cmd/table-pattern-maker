@@ -1,6 +1,6 @@
 "use client";
 
-import { Delete02Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
@@ -56,7 +56,8 @@ export function DeleteDialog({ id, title }: Props) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending} className="h-12 px-5 text-base">
+            <AlertDialogCancel disabled={pending} className="h-12 gap-2 px-5 text-base">
+              <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="size-5" aria-hidden />
               {t("common.cancel")}
             </AlertDialogCancel>
             <Button

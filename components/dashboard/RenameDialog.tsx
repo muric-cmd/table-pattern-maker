@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +44,7 @@ export function RenameDialog({ id, title }: Props) {
           initialTitle={title}
           patternId={id}
           submitLabel="dashboard.rename.submit"
+          submitIcon={Tick02Icon}
           pendingLabel="dashboard.rename.pending"
           inputRef={inputRef}
           onSuccess={renamed}

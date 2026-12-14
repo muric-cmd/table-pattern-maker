@@ -169,4 +169,82 @@
 - **E2E session note:** signing out through the app revokes user A's session everywhere (supabase `signOut` default scope). The sign-out test runs last and calls `forgetSession('A')`. Each Playwright project runs in its own worker, so the next project signs in fresh.
 - **Not verified by the agent:** none of the signed-in UI was rendered in a browser. That needs a session, so it needs `.env.test.local` or a Google login. The 390 / 915×412 / desktop hand check, focus returning to the trigger, and the AC6 measurements are left for the E2E run and the human check.
 - **For 009:** because of D9, `/test-login` never exists, so the 404 check passes trivially and can be dropped.
+- **Rework (F1), starting Git revision:** `0701e38eea7ff77586e30b23c5d7916c80905d21`.
+  - Fix: Cancel in all three dialogs now shows `Cancel01Icon`. `TitleForm` takes a required `submitIcon`: Create gets `Add01Icon` and Save gets `Tick02Icon`. `PendingIcon` still swaps in the spinner while the action runs. Nothing else changed.
+  - Tests: `RenameDialog.test.tsx` gets 3 more cases that count the `svg` in Cancel/Save (rename), Cancel/Create (new pattern) and Cancel/Delete (delete). They sit in the existing describe, with no new test file. They failed before the fix and pass after it. The file also gets `afterEach(cleanup)`: RTL auto-cleanup doesn't run because vitest `globals` is off, so DOM from one test leaked into the next ("multiple Rename buttons").
+  - `common.save` is **kept**, though nothing uses it yet. The task's i18n list names it, so removing it would change the agreed key list, and a later task (the editor) may use it.
+  - DoD: lint, typecheck and build are clean. `pnpm test` passes (13 files, 216 tests). `e2e/dashboard.spec.ts` is still blocked in the agent's working copy (no `.env.test.local`), and it fails at `deleteAllPatterns('A')` before any UI step. The human should re-run it.
 - **Human E2E run (2026-12-14):** the human reports that `pnpm exec playwright test e2e/dashboard.spec.ts --workers=1` passes on their machine with `.env.test.local` and test users A/B set up (all 3 projects). The agent could not re-run it: the file is not in the agent's working copy.
+
+## Review findings
+Review on 2026-12-14 (fresh session, diff `279d8d3...0701e38`). There is 1 FAIL. Everything else is PASS or MANUAL.
+
+### FAIL
+**F1: Dialog buttons have no icon (AC6, CLAUDE.md UX rule "Buttons show an icon AND a text label"). Severity: low (UX consistency, no data risk).**
+- Affected:
+  - **Cancel** in the create, rename and delete dialogs
+  - the **Save** (rename) and **Create** (new pattern) submit buttons when idle (`TitleForm.tsx`: `<PendingIcon pending={pending} />` gets no `icon`, so it renders nothing until pending)
+  - Delete's confirm button is fine (it has an icon).
+- Evidence: a throwaway `scripts/verify.ts` (deleted) rendered `RenameDialog`, `DeleteDialog` and `NewPatternBar` in jsdom, opened each dialog and counted the `<svg>` in each button:
+  `rename: "Cancel" svg=0, "Save" svg=0 · delete: "Cancel" svg=0, "Delete" svg=1 · create: "Cancel" svg=0, "Create" svg=0`.
+- Reproduce: `pnpm dev`, sign in, open `/patterns` → New pattern. The dialog shows "Cancel" and "Create" as text only. The same happens for Rename → "Cancel" / "Save", and for Delete → "Cancel".
+- Fix direction: give each of these buttons an icon (for example Cancel01 for Cancel, Tick02 for Save, Add01 for Create) and keep the spinner swap while pending. An existing test could assert it. AC6 is otherwise unchanged.
+
+### Verified (not defects)
+- `pnpm typecheck` and `pnpm lint` are clean. `pnpm test`: 13 files, 213 tests pass.
+- Throwaway `scripts/verify.ts` (deleted) called the real Server Actions with auth, Supabase, cache and navigation stubbed. All 8 checks passed:
+  - a blank or missing title returns `titleRequired` + `field: 'title'`
+  - 81 characters (also after trimming) returns `titleTooLong`
+  - 80 characters after trimming reaches the write
+  - a malformed id returns `notFound`
+  - `requireUser()` runs first in every action, and nothing touches Supabase when validation fails
+- Supabase MCP (dev, read-only):
+  - RLS is on, and anon has no grants.
+  - The 4 owner-only policies (`owner_id = auth.uid()`) apply to `authenticated`.
+  - Check: `char_length(title) between 1 and 80`. A `BEFORE UPDATE` trigger sets `updated_at`.
+  - Column defaults: title 'My venue', doc 1000×600 empty room, `share_enabled` false, `show_notes` false, `owner_id auth.uid()`.
+  - The table has 0 rows, so the reviewer couldn't inspect a row created through the UI.
+- AC8: `git grep -n "test-login\|E2E_" -- app components lib proxy.ts` is empty.
+- Grep: no `doc`/`*` select in `app/patterns` or `components/dashboard`. No hard-coded JSX text or aria-label literals.
+
+### Verdicts
+| AC | Verdict | Evidence / what is left |
+|---|---|---|
+| AC1 | MANUAL (partly verified) | RLS and the `updated_at` trigger were checked by MCP. Display, ordering and isolation need a browser (steps 2–4, 10 below). |
+| AC2 | MANUAL (partly verified) | The column defaults were checked by MCP, and the action inserts only `{ title }`. A created row needs step 5. |
+| AC3 | MANUAL (server side verified) | Server side: verify.ts. Client side: `RenameDialog.test.tsx` passes. Steps 6–7. |
+| AC4 | MANUAL | Step 8. |
+| AC5 | MANUAL | Step 1. |
+| AC6 | **FAIL** | F1. The sizes, overflow and sticky-bar clearance are still MANUAL (step 11). |
+| AC7 | PASS | verify.ts (requireUser → zod → write) + the grep for `doc`. |
+| AC8 | PASS | The `git grep` is empty. |
+| AC9 | MANUAL (strings verified) | The grep found no hard-coded strings. D7 feedback needs steps 6–9. |
+| AC10 | MANUAL | The RLS hides foreign rows (MCP). The 404 UI needs step 10. |
+
+The implementer's report that the E2E passed was not counted as evidence: the reviewer may not run Playwright.
+
+### Uncertainties (not defects, no action required)
+- `notFound()` on `/patterns/[id]` runs inside `<Suspense>`, so the HTTP status is probably 200 with the 404 UI. The AC only asks for the 404 page.
+- `common.save` was added but nothing uses it (rename uses `dashboard.rename.submit`). This is minor dead text.
+
+### Manual steps to run at the next QA
+Run `pnpm dev` and sign in with Google.
+1. With no venues, open `/patterns`. Expect: the header shows the app name and **Sign out** (icon + label) with no email. You see "Your venues", "No venues yet" + the hint, and a fixed **+ New pattern** bar without scrolling.
+2. New pattern → the "Name your venue" dialog shows "My venue", focused and fully selected, with no × button.
+3. Type "Garden party" and press Enter → a spinner and "Creating…", then `/patterns/<uuid>` shows the title, "The editor is coming soon." and "← Back to your venues".
+4. Browser Back → the "Garden party" card shows "Edited just now" and Rename/Delete (icon + label), with no "Link on" badge.
+5. In the Supabase dashboard (dev), the row has `doc` `{"version":1,"room":{"w":1000,"h":600},"objects":[]}`, `share_enabled` false and `show_notes` false. Set `share_enabled` = true, reload, and expect the "Link on" badge. Set it back.
+6. New pattern → spaces only → Create → "Please type a name." The dialog stays open, the URL stays `/patterns`, and no card appears.
+7. Rename → the current title is selected. A blank name gives the inline error and the old title stays. Type "Birthday" + Enter → the dialog closes, the card reads "Birthday", and the "Venue renamed" toast appears. Pasting 100 characters stops at 80. Focus returns to the trigger after closing.
+8. Delete → the alert reads `Delete “<title>”? This can't be undone.`, with Cancel focused and Delete red. Cancel keeps the card. Delete removes it and shows the "Venue deleted" toast. Deleting the last one shows the empty state.
+9. DevTools Network → Offline → Rename → Save → a spinner and "Saving…", then the dialog stays open, the text is kept, and the "Something went wrong. Please try again." toast appears.
+10. Create "A1" then "A2". Renaming A1 moves it to the top. As another user (E2E user B or a second Google account), A's venues don't show, and A's `/patterns/<id>` shows the 404 page. `/patterns/not-a-uuid` and `/patterns/00000000-0000-4000-8000-000000000000` show the 404 page too.
+11. With 7 venues (one with an 80-character title), at 390×844, 915×412 and 1280×800:
+    - the grid has 1 / 2 / 3 columns
+    - the long title is cut off with "…"
+    - there's no horizontal scroll
+    - every button is ≥ 44 px with an icon and a label
+    - the last card is fully above the New pattern bar after scrolling to the bottom
+    - the bar button is full width on a phone and centred on wide screens
+12. Sign out → you land on `/` with "Continue with Google".
+13. On a real phone (`pnpm dev -H 0.0.0.0`): the bar sits above the home indicator, and create, rename and delete work by touch.

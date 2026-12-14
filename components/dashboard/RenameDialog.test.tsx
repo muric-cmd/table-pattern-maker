@@ -1,10 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renamePattern } from "@/app/patterns/actions";
+import { DeleteDialog } from "./DeleteDialog";
+import { NewPatternBar } from "./NewPatternBar";
 import { RenameDialog } from "./RenameDialog";
 
 vi.mock("@/app/patterns/actions", () => ({
   renamePattern: vi.fn(async () => ({ ok: true })),
+  createPattern: vi.fn(async () => ({ ok: true })),
+  deletePattern: vi.fn(async () => ({ ok: true })),
 }));
 
 const ID = "3f1c2b8e-7d4a-4c1e-9b2f-0a6d5e4c3b21";
@@ -18,6 +22,10 @@ function openDialog() {
 describe("RenameDialog", () => {
   beforeEach(() => {
     vi.mocked(renamePattern).mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it("prefills the current title", () => {
@@ -44,5 +52,32 @@ describe("RenameDialog", () => {
     const formData = vi.mocked(renamePattern).mock.calls[0][1];
     expect(formData.get("title")).toBe("Birthday");
     expect(formData.get("id")).toBe(ID);
+  });
+
+  it("shows an icon next to the label on every dialog button", () => {
+    openDialog();
+    for (const name of ["Cancel", "Save"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelector("svg"), name).not.toBeNull();
+    }
+  });
+
+  it("shows an icon on Cancel and Create in the new pattern dialog", () => {
+    render(<NewPatternBar />);
+    fireEvent.click(screen.getByRole("button", { name: "New pattern" }));
+    for (const name of ["Cancel", "Create"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelector("svg"), name).not.toBeNull();
+    }
+  });
+
+  it("shows an icon on Cancel and Delete in the delete dialog", () => {
+    render(<DeleteDialog id={ID} title="My venue" />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("alertdialog");
+    for (const name of ["Cancel", "Delete"]) {
+      const button = within(dialog).getByRole("button", { name });
+      expect(button.querySelector("svg"), name).not.toBeNull();
+    }
   });
 });

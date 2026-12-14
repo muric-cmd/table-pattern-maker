@@ -42,6 +42,7 @@ export function NewPatternBar() {
             action={createPattern}
             initialTitle={t("dashboard.defaultTitle")}
             submitLabel="dashboard.create.submit"
+            submitIcon={Add01Icon}
             pendingLabel="dashboard.create.pending"
             inputRef={inputRef}
             onSuccess={() => setOpen(false)}
