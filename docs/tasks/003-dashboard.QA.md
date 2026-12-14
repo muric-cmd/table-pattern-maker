@@ -317,3 +317,54 @@ Review on 2026-12-14 (fresh session, rework diff `0701e38...557ba03`). There is 
 - Seen on an iPhone, portrait and landscape: the title in "Delete “<title>”? This can't be undone." does not wrap. The text runs past the right edge of the dialog, the Delete/Cancel buttons are pushed beyond it, and the heading shifts to the right.
 - Expected: the text wraps inside the dialog (long words break), the dialog stays within the screen, and there is no horizontal scroll.
 - Fix direction: let long words break (e.g. Tailwind `break-words` / `[overflow-wrap:anywhere]`) in the dialog text. Check every other place a full title is shown (the rename dialog, the "/patterns/[id]" heading, any toast) for the same problem.
+
+## Re-review (F2 rework)
+Review on 2026-12-14, rework diff `557ba03...68c353b`. There is no FAIL. F2 is fixed.
+
+> **Not an independent review.** `docs/PROMPTS.md` says the review must run in a fresh session. This one ran in the same session that implemented F2, at the human's request. The human may want a fresh-session review before `.DONE`.
+
+### Evidence
+- `pnpm typecheck` and `pnpm lint` are clean. `pnpm test` passes: 13 files, 217 tests. `RenameDialog.test.tsx` has 7 cases, all passing, including the new "lets a long title without spaces wrap in the delete dialog", which asserts `wrap-anywhere` on the text of an 80-character title with no spaces.
+- The rework diff only touches 2 class names: `DeleteDialog` text and the `/patterns/[id]` `h1`, both from `break-words` to `wrap-anywhere`. It also adds 1 unit test and the task file. `git diff 0701e38 HEAD -- app/patterns/actions.ts lib app/patterns/page.tsx components/dashboard/PatternCard.tsx components/dashboard/PatternList.tsx` is empty.
+- Throwaway `scripts/verify.ts` (deleted afterwards), all PASS:
+  - Tailwind 4.3.3 `compile().build(['wrap-anywhere'])` gives `.wrap-anywhere { overflow-wrap: anywhere; }`, and `break-words` gives `overflow-wrap: break-word`.
+  - `parseTitle`: `""`, `"   "` and `null` → `titleRequired`; 81 characters → `titleTooLong`; an 80-character unbroken URL is accepted unchanged; `"  Birthday  "` → `"Birthday"`.
+  - `PatternIdSchema`: a valid uuid passes and `"123"` fails.
+- AC8: `git grep -n "test-login\|E2E_" -- app components lib proxy.ts` is empty (exit 1).
+- Supabase MCP (dev, read-only):
+  - `patterns` has RLS on, 4 owner policies for `authenticated` (`owner_id = (select auth.uid())`), and anon has no `select` privilege.
+  - Defaults: `title 'My venue'`, `doc {"room":{"h":600,"w":1000},"objects":[],"version":1}`, `share_enabled false`, `show_notes false`, `owner_id auth.uid()`. Check: `char_length(title)` between 1 and 80.
+  - 3 rows exist, all owned by a `google` user, so they were created through the UI, not the E2E email users. All 3 have the default `doc`, `share_enabled` false and `show_notes` false.
+- Not counted as evidence (browser-only, per PROMPTS.md): the implementer's Playwright layout check and the 27/27 `dashboard.spec.ts` run recorded in Notes.
+
+### Verdicts
+| AC | Verdict | Evidence / what is left |
+|---|---|---|
+| AC1 | MANUAL (partly verified) | RLS policies and no anon access: MCP above. Display, order and B isolation need a browser. The human QA on 2026-12-14 covered them, and the rework doesn't touch the list or the card. Step 3. |
+| AC2 | MANUAL (DB part verified) | MCP: the column defaults, and 3 UI-created rows with the default room, sharing off and notes hidden. The dialog flow needs a browser. Step 3. |
+| AC3 | MANUAL (server rules verified) | `parseTitle` (used by the actions) refuses blank and 81 characters: verify.ts. `actions.ts` hasn't changed since the first review's verify.ts posted a blank title. Client side: `RenameDialog.test.tsx` passes. Step 3. |
+| AC4 | MANUAL | Steps 1 and 2. |
+| AC5 | MANUAL | Step 3. |
+| AC6 | MANUAL (F2 class verified) | The unit test shows `wrap-anywhere` on the delete text, and verify.ts shows it compiles to `overflow-wrap: anywhere`. Real wrapping, no horizontal scroll and the button positions need a browser. Steps 1 and 2. |
+| AC7 | PASS | `actions.ts` is unchanged since the first review's verify.ts (requireUser → zod → write, and no `doc` select). The `git diff` above is empty. |
+| AC8 | PASS | The `git grep` is empty. |
+| AC9 | MANUAL | No new strings in the rework (the diff only changes class names). D7 feedback: step 3. |
+| AC10 | MANUAL | Step 3. |
+
+### Uncertainties (no action required unless the human decides otherwise)
+- The review is not independent (see above).
+- The new unit test checks a class name, not layout (jsdom doesn't lay out). Only the human check can prove the wrap on iOS Safari. `overflow-wrap: anywhere` needs Safari 15.4 or later.
+- During the rework, `vitest.config.ts` was deleted from the working tree by something outside the agent's session (restored unchanged, with the human's approval). The cause is unknown.
+- The task file now has two `## Manual QA` sections (F1 and this one) plus the original "Manual steps to run at the next QA". Use this one for the F2 rework.
+- Unchanged from earlier reviews: `notFound()` inside `<Suspense>` probably returns HTTP 200 with the 404 UI, and `common.save` is unused.
+
+## Manual QA
+Only the F2 rework changed since the human QA on 2026-12-14. Steps 1–2 check the fix; step 3 is a short regression check.
+1. **F2 on a real iPhone** (`pnpm dev -H 0.0.0.0`, Safari, portrait then landscape): create a venue whose title is 80 characters with no spaces (e.g. paste `https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`). Tap **Delete** on its card. Expect:
+   - the text `Delete “https://…”? This can't be undone.` wraps over several lines inside the dialog
+   - "Delete venue" stays centred
+   - **Cancel** (× icon, focused) and **Delete** (red, bin icon) are fully inside the dialog
+   - the dialog is fully on screen, and the page doesn't scroll sideways
+   - Tap **Cancel**: the card is still there.
+2. With the same venue, tap the card to open `/patterns/<id>`. Expect the heading to wrap inside the screen with no sideways scroll, and "← Back to your venues" to work. Then at desktop size (1280×800), open Delete again: the text wraps and the buttons sit at the bottom right inside the dialog. Tap **Delete**: the card disappears and the "Venue deleted" toast appears.
+3. Regression (quick): with a normal title such as "Garden party", create (opens `/patterns/<id>`), rename to "Birthday" (the "Venue renamed" toast, the card moves to the top), and delete (the "Venue deleted" toast; the empty state "No venues yet" + hint appears after the last one). The card title for the long venue is still cut off with "…" on the dashboard. `/patterns/not-a-uuid` shows the 404 page.
