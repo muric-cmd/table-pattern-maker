@@ -6,7 +6,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
 type DocObject = { id: string; kind: string; x: number; y: number; w: number; h: number; noSpace?: boolean };
 export type Doc = { room: { w: number; h: number }; objects: DocObject[] };
 
-type KonvaNode = { getClientRect(): Rect; x(): number; y(): number };
+type KonvaNode = { getClientRect(): Rect; x(): number; y(): number; find(selector: string): KonvaText[] };
+type KonvaText = { text(): string };
 type KonvaStage = KonvaNode & {
   findOne(selector: string): KonvaNode | undefined;
   container(): HTMLElement;
@@ -45,6 +46,14 @@ export async function nodeRect(page: Page, id: string): Promise<Rect | null> {
     const r = node.getClientRect();
     const c = stage.container().getBoundingClientRect();
     return { x: c.left + r.x, y: c.top + r.y, width: r.width, height: r.height };
+  }, id);
+}
+
+/** The text of every Konva Text node inside the node with this id (e.g. a table's number, name and "👤 n"). */
+export async function nodeTexts(page: Page, id: string): Promise<string[]> {
+  return page.evaluate((nodeId) => {
+    const node = (window.__konva as KonvaGlobal).stages[0].findOne(`#${nodeId}`);
+    return node ? node.find("Text").map((text) => text.text()) : [];
   }, id);
 }
 

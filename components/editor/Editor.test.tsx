@@ -230,6 +230,37 @@ describe("Editor", () => {
     expect(props().selectedId).toBeNull();
   });
 
+  it("the second tap on a selected table opens the sheet and calls onTableTap", () => {
+    const onTableTap = vi.fn();
+    render(<Harness initial={docWith(round)} onTableTap={onTableTap} />);
+    tap(round.id);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    tap(round.id);
+    expect(onTableTap).toHaveBeenCalledWith(round.id);
+    expect(screen.getByRole("dialog", { name: "Table 1" })).toBeInTheDocument();
+    expect(props().selectedId).toBe(round.id);
+  });
+
+  it("never opens the sheet in readOnly", () => {
+    const onTableTap = vi.fn();
+    render(<Harness initial={docWith(round)} readOnly onTableTap={onTableTap} />);
+    tap(round.id);
+    tap(round.id);
+    expect(onTableTap).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes the sheet when its table is deleted from outside", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<Editor doc={docWith(round, rect)} onChange={onChange} />);
+    tap(round.id);
+    tap(round.id);
+    expect(screen.getByRole("dialog", { name: "Table 1" })).toBeInTheDocument();
+    rerender(<Editor doc={docWith(rect)} onChange={onChange} />);
+    expect(screen.queryByRole("dialog", { name: "Table 1" })).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("clears the selection when the selected object disappears from the doc", () => {
     const { rerender } = render(<Editor doc={docWith(round)} onChange={vi.fn()} />);
     tap(round.id);
