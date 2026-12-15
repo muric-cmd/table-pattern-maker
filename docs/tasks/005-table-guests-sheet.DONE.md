@@ -218,3 +218,45 @@ Run `pnpm dev -H 0.0.0.0` and open `http://<PC-LAN-IP>:3000/dev/editor` on your 
 **Verified here:** the DoD (below). Also a visual check in the in-app browser at 390×844 (bottom sheet, 3 guests typed with Enter only, invalid-number error with icon), 915×412 (right side panel, Done focused for a table with guests) and desktop (centred bottom sheet).
 
 **Not verified (human):** everything in "Manual steps" on a real phone (keyboard inset in portrait and in the side panel, whether Enter keeps the keyboard up, swipe vs. list scroll). **Deferred by the owner (2026-12-15) until the app is deployed:** the iPhone couldn't reach the LAN dev server over home WiFi (the router appears to isolate WiFi clients; the PC side was checked: server listening, Private network, firewall allows port 3000).
+
+## Manual QA
+Reviewed 2026-12-15 at `ec9a343` (diff `9dbd4ce...HEAD`). Reviewer checks: `pnpm typecheck` ✔, `pnpm lint` ✔, `pnpm test` ✔ (21 files, 316 tests), plus a throwaway `scripts/verify.ts` (jsdom, real reducer, deleted afterwards). Playwright and `pnpm build` were not run (not allowed for the reviewer).
+
+### Verdicts
+| # | Criterion | Verdict | Evidence / reason |
+|---|---|---|---|
+| 1 | 10 guests with Enter only, focus stays | **PASS** | `TableSheet.test.tsx` "Enter adds the typed guest…" passes. verify.ts: 10 names submitted in a row → all 10 in order, the field is empty and focused after every one, 10 `onChange` calls. The real phone keyboard is criterion 2. |
+| 2 | Keyboard never hides the add field / edited field | **MANUAL** | Needs a real phone (steps 1–3). |
+| 3 | Everything through `commit`/`commitMany`, no rule re-implementation | **PASS** | grep: no `onChange` call in `TableSheet`/`TableFields`/`GuestRow`/`AddGuestRow` (only a comment). Number and limit rules come from `isValidTableNumber`/`isNumberTaken`/`canAddGuest`. `useCommit.test.ts` (4 tests) and the TableSheet/GuestRow harnesses use the real `editorReducer`. |
+| 4 | Unchanged fields never dispatch | **PASS** | verify.ts: focus+blur on every input, then retyping each value with padding + Enter → 0 `onChange`, 0 toasts. Done with nothing changed → 0 `onChange`. `fieldAction` → null for "3", " 3 ", "03", " Family ", blank name on an unnamed table, " Ana ", " veg ", "  " note on a guest without a note, and a blank add. `flushActions` with unchanged drafts → `[]`. |
+| 5 | Any close saves valid drafts in one `onChange`, drops invalid | **MANUAL** | verify.ts: Escape and Done (each with an edited guest name still focused, "Petar" in the add field and a taken number) → exactly 1 `onChange`, both saved, number dropped. Blank guest name at close → dropped, saved name kept. **Swipe and backdrop tap need a browser** (steps 6–7). See uncertainty U1. |
+| 6 | D1–D12 at 390×844, 915×412, desktop | **MANUAL** | Layout, side panel and swipe only show in a browser (steps 4–12). |
+| 7 | Icon + text, ≥ 44 px, `t()`, error text + icon | **PASS** | verify.ts on the rendered sheet: Done, Remove and Add each have an svg, text and `h-11`. All 5 inputs have `h-11 text-base md:text-base`. Every visible text node and placeholder matches an `en.ts` string. `TableSheet.test.tsx` asserts the number error has an svg + `aria-invalid` + `aria-describedby`. |
+| 8 | Focus trapped, starts per D4, inputs labelled | **MANUAL** | D4: `TableSheet.test.tsx` "focuses the add field…" / "focuses Done…" pass. Labels: verify.ts found an accessible name on all 5 inputs. **The focus trap** (Tab wrapping) needs a browser (step 13). |
+
+### Confirmed defect (outside the acceptance criteria, low severity)
+- **D-1: Removing the last guest of a full (50) table doesn't move focus to the add field.** Spec: "Focus then moves to the next row's name, or to the add field if it was the last row." `handleRemoved` focuses `addRef` in the same event, before the re-render, while the add input is still `disabled` (the table was full), so `focus()` does nothing. Evidence: verify.ts with 50 guests, click the last Remove → `document.activeElement` is the **Done** button, not the add field. Repro: step 15. No acceptance criterion covers it, so it doesn't fail the review. The owner decides whether to fix it now or later.
+
+### Uncertainties (not resolved; need a human or the owner)
+- **U1: One `onChange` when a pointer closes the sheet while a row field is focused.** Base UI closes on backdrop **click** (`outsidePressEvent: 'intentional'` when there is a backdrop, `dialog/root/useDialogRoot.js`). In browsers where mousedown moves focus (Chrome/Edge on desktop: onto the Done button, or to the body for the backdrop), the focused guest/name field saves on blur first (1 `onChange`, D5), then the close flush saves the rest, e.g. the add-row text (a 2nd `onChange`). Every valid value is still saved. Only the "exactly one `onChange`/one history step" count is at stake, and only in this mix. Not checked in a browser. **Owner:** decide if a blur save just before a close is OK (it already counts as saved by D5), or if 101 needs it merged.
+- **U2: E2E 7 vs D12.** At 915×412 the panel (420 px wide × 412 px tall) can't be "taller than it is wide". The implementer changed the E2E assertion and kept D12 (see Notes). The owner should confirm the panel width.
+- **U3: 85 % of the *visible* viewport.** The bottom sheet uses `max-height: 85dvh`. `dvh` doesn't shrink for the iOS keyboard. Base UI's keyboard inset should cover it, but only a phone can tell (step 2).
+
+### Steps
+Run `pnpm dev` and open `/dev/editor`. Steps 1–3 need a real phone. By the owner's decision these can wait until after deploy (009). The phone must be on the hotspot for a LAN test.
+
+1. **Phone, portrait:** add a round table and tap it twice. Type 10 names, pressing the keyboard's Enter after each. → The keyboard stays open between names. The add field and Add stay visible right above the keyboard. Each new name appears just above the add row. Write down whether Enter ever closes the keyboard (`enterKeyHint="enter"`).
+2. **Phone, portrait:** tap guest 1's name, then its note, and type. → The field you are typing in is never under the keyboard. The sheet is never taller than the visible area above the keyboard.
+3. **Phone, landscape (side panel):** repeat steps 1–2. → The same results in the right-hand panel. The add row stays above the keyboard.
+4. **390×844 (browser device mode or phone):** add a table. Tap it once → it is selected and no sheet appears. Tap it again → a bottom sheet opens from the bottom edge, titled "Table 1". It shows "No guests yet" and "No guests yet. Type a name below.", and the add field has focus (D1, D4).
+5. Type "Ana", Enter, "Marko", Enter. Click Done. Open the sheet again. → Focus is on **Done** and no keyboard opens (D4). The count reads "2 guests".
+6. Type "Petar" in the add field (no Enter) and **swipe the sheet down** by its header. → It closes, and the canvas table shows "👤 3" (D11, swipe).
+7. Open the sheet, type "Jovan" in the add field (no Enter) and **tap the dark backdrop**. → It closes, and the table shows "👤 4". Then open it, type "Mila" and press **Escape** (desktop) → "👤 5".
+8. Open the sheet and click into Ana's name. → A note field appears under it. Tab to the note → it stays. Tab to Remove → it stays. Tab out of the row → it disappears. Type "vegetarian" in the note, Enter → the note stays visible after you leave the row (D9).
+9. Clear Marko's name and tap elsewhere. → "Marko" comes back, and a toast says "A guest needs a name. Tap Remove to delete them."
+10. Tap Remove on a guest. → They disappear at once with no confirm (D6), and focus moves to the next row's name.
+11. Add a second table and open it. Set Number to 1 and tap Name. → A red message with a warning icon says "Number 1 is already used", and "1" stays in the field. Try "0" and "2.5" → "Use a whole number from 1 to 9999". Close and reopen → the field shows the saved number with no error (D8). Then type a free number + Enter → the title and the canvas update.
+12. After closing the sheet in step 11, the table is still selected and the selection bar shows Rotate/Delete/Done. The sheet itself has no Rotate or Delete (D10).
+13. **Desktop:** open the sheet. Press Tab repeatedly, then Shift+Tab. → Focus cycles only through the sheet's controls and never reaches the canvas or toolbar behind it. The sheet is a centred bottom sheet, at most 32 rem wide. Buttons look at least 44 px tall.
+14. **915×412 (landscape):** open the sheet. → It slides in from the right edge at full height, about 420 px wide, with no swipe handle. Swipe or drag it to the right → it closes and saves pending text, as in step 6. Scrolling a long guest list up and down scrolls the list and doesn't close the panel.
+15. **Known defect D-1:** on a table with 50 guests (the add row says "Max 50 guests per table" and is disabled), tap Remove on the **last** guest. → Expected by spec: focus goes to the add field, which is now enabled. Actual (reviewer check): focus goes to Done. Record whether you accept it or want it fixed.
