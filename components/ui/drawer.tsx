@@ -212,6 +212,8 @@ function DrawerDescription({
   )
 }
 
+export const DrawerVirtualKeyboardProvider = DrawerPrimitive.VirtualKeyboardProvider
+
 export {
   Drawer,
   DrawerPortal,

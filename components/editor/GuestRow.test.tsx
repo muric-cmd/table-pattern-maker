@@ -103,6 +103,12 @@ describe("GuestRow", () => {
     expect(spies.commit).not.toHaveBeenCalled();
   });
 
+  it("focusing Remove alone does not open the note (the row would grow under the pointer)", () => {
+    render(<Harness guest={ana} />);
+    fireEvent.focus(screen.getByRole("button", { name: "Remove" }));
+    expect(queryNote()).toBeNull();
+  });
+
   it("always shows the note input when the guest has a note", () => {
     render(<Harness guest={marko} />);
     expect(queryNote(2)).toHaveValue("vegetarian");

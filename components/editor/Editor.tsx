@@ -22,6 +22,7 @@ import { ROOM_ID, type TapTarget } from "./canvasTypes";
 import { DeleteObjectDialog } from "./DeleteObjectDialog";
 import { RotateHint } from "./RotateHint";
 import { SelectionBar } from "./SelectionBar";
+import { TableSheet } from "./TableSheet";
 import { Toolbar } from "./Toolbar";
 import { useCommit } from "./useCommit";
 import { useStageSize } from "./useStageSize";
@@ -60,7 +61,8 @@ export function Editor({ doc, onChange, readOnly = false, onTableTap }: EditorPr
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<PatternObject | null>(null);
   const [editingArea, setEditingArea] = useState(false);
-  const commit = useCommit(doc, onChange);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const { commit, commitMany } = useCommit(doc, onChange);
 
   // D9: auto-fit on the first measured size and on an orientation change only.
   const orientation = orientationOf(size);
@@ -78,6 +80,10 @@ export function Editor({ doc, onChange, readOnly = false, onTableTap }: EditorPr
     return obj && isTable(obj) ? obj : undefined;
   }
 
+  // The sheet reads its table from `doc` on every render; it closes (unsaved) once the table is gone.
+  const sheetTable = sheetId === null || readOnly ? null : (findTable(sheetId) ?? null);
+  if (sheetId !== null && sheetTable === null) setSheetId(null);
+
   function handleTap(target: TapTarget) {
     const table = findTable(target);
     if (readOnly) {
@@ -85,6 +91,7 @@ export function Editor({ doc, onChange, readOnly = false, onTableTap }: EditorPr
       return;
     }
     if (table && table.id === selectedId) {
+      setSheetId(table.id);
       onTableTap?.(table.id);
       return;
     }
@@ -158,6 +165,14 @@ export function Editor({ doc, onChange, readOnly = false, onTableTap }: EditorPr
         open={editingArea}
         onOpenChange={setEditingArea}
         onSave={(action) => commit(action)}
+      />
+      <TableSheet
+        doc={doc}
+        table={sheetTable}
+        open={sheetTable !== null}
+        onClose={() => setSheetId(null)}
+        commit={commit}
+        commitMany={commitMany}
       />
     </div>
   );

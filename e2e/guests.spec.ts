@@ -125,9 +125,12 @@ test("7. side panel in short landscape, bottom sheet otherwise", async ({ page }
 
   if (testInfo.project.name === "mobile-landscape") {
     await expect.poll(async () => Math.abs((await box()).x + (await box()).width - viewport.width)).toBeLessThan(2);
+    // D12: full height, min(420px, 60vw) wide. At 915×412 that is 420 wide and 412 tall (see Notes).
     const b = await box();
-    expect(b.height).toBeGreaterThan(b.width);
+    expect(b.y).toBeLessThan(1);
+    expect(b.height).toBeGreaterThan(viewport.height - 1);
     expect(b.width).toBeLessThanOrEqual(420.5);
+    expect(b.width).toBeLessThan(viewport.width / 2);
   } else {
     await expect.poll(async () => Math.abs((await box()).y + (await box()).height - viewport.height)).toBeLessThan(2);
     const b = await box();
