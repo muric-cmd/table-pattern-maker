@@ -217,4 +217,4 @@ Run `pnpm dev -H 0.0.0.0` and open `http://<PC-LAN-IP>:3000/dev/editor` on your 
 
 **Verified here:** the DoD (below). Also a visual check in the in-app browser at 390×844 (bottom sheet, 3 guests typed with Enter only, invalid-number error with icon), 915×412 (right side panel, Done focused for a table with guests) and desktop (centred bottom sheet).
 
-**Not verified (human):** everything in "Manual steps" on a real phone (keyboard inset in portrait and in the side panel, whether Enter keeps the keyboard up, swipe vs. list scroll).
+**Not verified (human):** everything in "Manual steps" on a real phone (keyboard inset in portrait and in the side panel, whether Enter keeps the keyboard up, swipe vs. list scroll). **Deferred by the owner (2026-12-15) until the app is deployed:** the iPhone couldn't reach the LAN dev server over home WiFi (the router appears to isolate WiFi clients; the PC side was checked: server listening, Private network, firewall allows port 3000).
