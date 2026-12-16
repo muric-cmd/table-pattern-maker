@@ -1,37 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { area, docWith, rect, round, wall } from "@/lib/pattern/fixtures.test-utils";
-import type { PatternDoc } from "@/lib/pattern/schema";
-import { buildGuestList, defaultExportLabels } from "./guestList";
+import { docWith, round, wall } from "@/lib/pattern/fixtures.test-utils";
+import { PRD_FIXTURE, prdDoc } from "./fixtures.test-utils";
+import { buildGuestBlocks, buildGuestList, defaultExportLabels } from "./guestList";
 import { toTxt } from "./txt";
-
-const PRD_FIXTURE = `Table no. 1 (Family):
-- Ana (vegetarian)
-- Marko
-
-Guests: 2
-
-Table no. 2:
-- Jovan
-
-Guests: 1
-
-Total guests: 3
-`;
-
-// Table 2 is created first to prove sorting is by number, not creation order.
-const prdDoc: PatternDoc = docWith([
-  { ...round("t2", 300, 0, 2), guests: [{ id: "g3", name: "Jovan" }] },
-  wall("w", 0, 400),
-  area("a", 600, 300),
-  {
-    ...rect("t1", 0, 0, 1),
-    name: "Family",
-    guests: [
-      { id: "g1", name: "Ana", note: "vegetarian" },
-      { id: "g2", name: "Marko" },
-    ],
-  },
-]);
 
 describe("buildGuestList() + toTxt()", () => {
   it("matches the PRD §7 fixture byte-for-byte", () => {
@@ -85,6 +56,47 @@ describe("buildGuestList() + toTxt()", () => {
 
   it("takes the default labels from t()", () => {
     expect(defaultExportLabels()).toEqual({ table: "Table no.", guests: "Guests:", total: "Total guests:" });
+  });
+});
+
+describe("buildGuestBlocks()", () => {
+  it("types every §7 line", () => {
+    expect(buildGuestBlocks(prdDoc, { includeNotes: true }).map((b) => b.kind)).toEqual([
+      "tableHeader",
+      "guest",
+      "guest",
+      "blank",
+      "count",
+      "blank",
+      "tableHeader",
+      "guest",
+      "blank",
+      "count",
+      "blank",
+      "total",
+    ]);
+  });
+
+  it("keeps the exact §7 text (guests keep their leading '- ')", () => {
+    const blocks = buildGuestBlocks(prdDoc, { includeNotes: true });
+    expect(toTxt(blocks.map((b) => b.text))).toBe(PRD_FIXTURE);
+    expect(blocks[1]).toEqual({ kind: "guest", text: "- Ana (vegetarian)" });
+  });
+
+  it("is what buildGuestList() returns as text", () => {
+    const opts = { includeNotes: false };
+    expect(buildGuestBlocks(prdDoc, opts).map((b) => b.text)).toEqual(buildGuestList(prdDoc, opts));
+  });
+
+  it("gives a single total block when there are no tables", () => {
+    expect(buildGuestBlocks(docWith([]), { includeNotes: true })).toEqual([{ kind: "total", text: "Total guests: 0" }]);
+  });
+
+  it("keeps the kinds with translated labels", () => {
+    const labels = { table: "Сто бр.", guests: "Гости:", total: "Укупно гостију:" };
+    const blocks = buildGuestBlocks(prdDoc, { includeNotes: true, labels });
+    expect(blocks[0]).toEqual({ kind: "tableHeader", text: "Сто бр. 1 (Family):" });
+    expect(blocks.at(-1)).toEqual({ kind: "total", text: "Укупно гостију: 3" });
   });
 });
 

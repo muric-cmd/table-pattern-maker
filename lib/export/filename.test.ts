@@ -3,19 +3,19 @@ import { exportFilename } from "./filename";
 
 describe("exportFilename()", () => {
   it.each([
-    ["Ana's 18th!", "txt", "anas-18th-guest-list.txt"],
-    ["Рођендан", "txt", "рођендан-guest-list.txt"],
-    ["", "txt", "venue-guest-list.txt"],
-    ["???", "txt", "venue-guest-list.txt"],
-    ["  A  /  B ", "docx", "a-b-guest-list.docx"],
-    ["My venue", "docx", "my-venue-guest-list.docx"],
-    ["--Ana -- Marko--", "txt", "ana-marko-guest-list.txt"],
-    ["Đorđe Čavić", "txt", "đorđe-čavić-guest-list.txt"],
+    ["Ana's 18th!", "pdf", "anas-18th-guest-list.pdf"],
+    ["Рођендан", "pdf", "рођендан-guest-list.pdf"],
+    ["", "pdf", "venue-guest-list.pdf"],
+    ["???", "pdf", "venue-guest-list.pdf"],
+    ["  A  /  B ", "xlsx", "a-b-guest-list.xlsx"],
+    ["My venue", "xlsx", "my-venue-guest-list.xlsx"],
+    ["--Ana -- Marko--", "pdf", "ana-marko-guest-list.pdf"],
+    ["Đorđe Čavić", "pdf", "đorđe-čavić-guest-list.pdf"],
   ] as const)("%j → %s", (title, ext, expected) => {
     expect(exportFilename(title, ext)).toBe(expected);
   });
 
   it("NFC-normalises decomposed letters", () => {
-    expect(exportFilename("Café", "txt")).toBe("café-guest-list.txt");
+    expect(exportFilename("Café", "pdf")).toBe("café-guest-list.pdf");
   });
 });
