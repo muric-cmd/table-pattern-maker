@@ -227,3 +227,18 @@ Shared fixture: `prdDoc` from `guestList.test.ts` (move it to `lib/pattern/fixtu
   - PRD §3.3 also keeps "image" in the exclusion, so it reads "an image or PDF of the layout/venue drawing".
   - 102 "Tests": the allowed Latin tokens in `sr-Cyrl` values change from `.txt`, `.docx`, `Google` to `PDF`, `Excel`, `Google`, because the new labels "PDF file" / "Excel file" / "Google Sheets" keep those brand words.
 - Manual QA (owner, per the AC): iOS Safari may open the PDF in a preview instead of saving it. That is acceptable (Share → Save to Files).
+
+## Manual QA
+Review 2026-12-16: no FAIL. Verified by the reviewer: `pnpm typecheck`, `pnpm lint`, `pnpm test` (25 files, 352 tests) green; a throwaway script read back the real PDF/XLSX files (A4 595×842 pt, title/headers/total in Roboto-Medium = bold, `Guests: 0` for an empty table, bold cell styles, column A width 60, all cells shared strings); the existing `.next` build output (newer than every source file) has no pdfmake / fonts / write-excel-file code in any first-load chunk of `/`, `/patterns`, `/patterns/[id]`, `/dev/editor`. The steps below are what only a person in a browser can confirm.
+
+**Owner status (2026-12-16):** desktop test passed. Mobile (steps 8–9) runs after deploy.
+
+1. `pnpm dev`, open `/dev/editor` on a PC at desktop size. Tap **Export** (download icon + "Export"). → A bottom sheet "Download guest list" / "Choose a file type." opens with **PDF file** ("Best for printing and sharing") and **Excel file** ("Opens in Excel or Google Sheets"), each with an icon, plus a **Close** button that closes the sheet.
+2. In DevTools device mode, repeat step 1 at 390×844 and at 915×412 (landscape). → The sheet fits on screen (scroll if needed), both choices are full width and clearly taller than a finger (≈56 px), nothing is cut off, and Close works.
+3. Add two tables. Name table 1 "Family" with guests Ana (note "vegetarian") and Marko; give table 2 the guest Рођендан; add a third table with no guests; add a guest named `=1+1` somewhere. Leave "Notes in export" on.
+4. Export → **PDF file**. → The button briefly shows a spinner and "Preparing…", both choices are disabled, then `dev-venue-guest-list.pdf` downloads and the sheet closes. Open it in a PDF viewer: A4 portrait; large bold "Dev venue" title; bold "Table no. 1 (Family):"; guests as bullets ("Ana (vegetarian)", "Marko"); "Guests: 2"; the empty table shows "Guests: 0"; Cyrillic renders (no boxes); bold "Total guests: N"; footer "Page 1 of 1"; no date.
+5. Export → **Excel file**. → `dev-venue-guest-list.xlsx` downloads. Open it in Excel **and** upload it to Google Sheets: one sheet "Guest list"; A1 = bold "Dev venue"; row 2 empty; from row 3 one §7 line per row in column A (guests as "- Ana (vegetarian)"); table headers and total bold; `- =1+1` shows as literal text, not a calculated value; Cyrillic correct; no repair/corruption warning.
+6. Turn "Notes in export" off, export both files again. → Neither file contains "vegetarian"; Ana appears as "Ana" / "- Ana".
+7. Failure path: reload `/dev/editor` (so the export code isn't cached yet), set DevTools → Network → **Offline**, tap Export → PDF file. → Exactly one toast "Couldn't create the file. Try again." appears, the sheet stays open, both choices are enabled again, no file downloads. Go back online and retry → the file downloads.
+8. After 006/007 mount the button and after deploy: repeat steps 4–6 on **Android Chrome**. → Both files download and open (e.g. in Drive / Sheets / a PDF viewer) with the same content.
+9. Same on **iOS Safari**. → Both files are created; Safari may open the PDF in a preview instead of saving it, which is acceptable (Share → Save to Files).
