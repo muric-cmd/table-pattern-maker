@@ -1,4 +1,4 @@
-export type ExportExtension = "txt" | "docx";
+export type ExportExtension = "pdf" | "xlsx";
 
 const FALLBACK_SLUG = "venue";
 

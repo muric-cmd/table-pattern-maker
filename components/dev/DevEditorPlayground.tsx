@@ -4,6 +4,7 @@ import { Add01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { Editor } from "@/components/editor/Editor";
+import { ExportButton } from "@/components/export/ExportButton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { t } from "@/lib/i18n";
@@ -20,6 +21,8 @@ const DEBUG_TABLES = 100;
 const DEBUG_ROOM = { w: 2000, h: 1200 };
 const DEBUG_PITCH = 95;
 const DEBUG_COLUMNS = 20;
+/** The title the export uses on this page (dev only, so not a UI string). */
+const DEV_TITLE = "Dev venue";
 
 /** Debug fill for the NFR-05 check: grows the room if needed, then adds round tables on a grid (009 removes it). */
 function addDebugTables(doc: PatternDoc): PatternDoc {
@@ -41,6 +44,7 @@ export function DevEditorPlayground() {
   const [doc, setDoc] = useState<PatternDoc>(emptyDoc);
   const [readOnly, setReadOnly] = useState(false);
   const [tapped, setTapped] = useState("");
+  const [exportNotes, setExportNotes] = useState(true);
 
   // D12: the E2E specs find Konva nodes through the namespace (dev page only).
   useEffect(() => {
@@ -51,7 +55,7 @@ export function DevEditorPlayground() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <div className="flex shrink-0 items-center gap-4 border-b px-3 py-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-1">
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <Switch checked={readOnly} onCheckedChange={setReadOnly} />
           {t("dev.readOnly")}
@@ -60,6 +64,11 @@ export function DevEditorPlayground() {
           <HugeiconsIcon icon={Add01Icon} strokeWidth={2} className="size-5" aria-hidden />
           {t("dev.add100")}
         </Button>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <Switch checked={exportNotes} onCheckedChange={setExportNotes} />
+          {t("dev.exportNotes")}
+        </label>
+        <ExportButton doc={doc} title={DEV_TITLE} includeNotes={exportNotes} />
         <p data-testid="tapped-table" className="sr-only">
           {tapped}
         </p>
