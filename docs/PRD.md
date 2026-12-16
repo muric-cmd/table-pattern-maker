@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
+| Version | 1.2 (2026-12-16): editor auto-retries saves, rename from the header, no Share stub (Q36) · 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
 | Status | Approved for build |
 | Owner | Project owner (creator of the 18th birthday event) |
 | Delivery model | Spec-driven, **one AI agent per task** (see `docs/tasks/`) |
@@ -49,7 +49,7 @@ Each FR has acceptance criteria (AC). Phase in brackets.
 - **FR-03 List patterns** [A]. Shows the creator's own patterns (title, last edited), newest first. The empty state says "No venues yet" and shows a New button.
   - AC: user A never sees user B's patterns (enforced by RLS, not only the UI).
 - **FR-04 Create pattern** [A]. "New pattern" creates a pattern titled "My venue" with an empty 1000×600 room and opens the editor.
-- **FR-05 Rename / delete pattern** [A]. Rename uses a dialog (1–80 chars). Delete uses a confirm dialog and is permanent.
+- **FR-05 Rename / delete pattern** [A]. Rename uses a dialog (1–80 chars). Rename is also available from the editor header. Delete uses a confirm dialog and is permanent.
 
 ### Editor: canvas & objects
 - **FR-06 Room** [A]. A single rectangle room with a visible corner handle for resizing (min 300×200, max 4000×4000). The room can't shrink past any object inside it.
@@ -65,7 +65,7 @@ Each FR has acceptance criteria (AC). Phase in brackets.
 - **FR-14 Guests** [A]. Tapping a table opens a bottom sheet with a guest name input and Add button (Enter also adds, and focus stays for fast typing). Each guest has a name (1–80) and an optional note (≤200) and can be edited or removed. There is no capacity limit (max 50 guests per table as an abuse guard).
 
 ### Persistence
-- **FR-15 Autosave** [A]. Every change saves automatically 1 s after the last edit. The header shows "Saving…", "Saved" or "Not saved – Retry". The browser warns before leaving while a save is pending or failed.
+- **FR-15 Autosave** [A]. Every change saves automatically 1 s after the last edit. The header shows "Saving…", "Saved" or "Not saved – Retry". A failed save is retried quietly after 2 s, 5 s and 10 s, and again when the connection comes back; a save with no answer after 15 s counts as failed. Only then does the header show "Not saved – Retry" with one message. If the creator was signed out, the message says so ("Sign in again in a new tab, then tap Retry") and the edits stay on screen. Back saves any pending change first, then opens the dashboard. The browser warns before leaving while a save is pending or failed.
 
 ### Sharing & viewing
 - **FR-16 Share link** [A]. The Share dialog has a "Link sharing" switch (default off), a Copy link button (with the native share sheet on mobile where available), and "Generate new link" (with a confirmation that the old link stops working). Links use an unguessable token of 144 bits: `/v/<token>`. The link always shows the latest saved version.
@@ -208,6 +208,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 | Q30 | Vitest + Playwright |
 | Q32/Q33/Q34 | Deadline tonight → two phases; i18n and undo/redo deferred |
 | Q35 | PDF + Excel replace .txt/.docx (2026-12-15) |
+| Q36 | Editor: auto-retry saves, rename from header, no Share stub (2026-12-16) |
 
 ## 12. Risks & trade-offs
 | Risk | Impact | Mitigation |

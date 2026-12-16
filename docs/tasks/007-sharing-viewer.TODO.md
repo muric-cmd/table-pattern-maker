@@ -13,7 +13,7 @@
 ## Files
 - `components/share/ShareDialog.tsx`
 - `app/patterns/[id]/share-actions.ts` (`'use server'`: `setSharing(id, enabled)`, `setShowNotes(id, show)`, `regenerateLink(id)`)
-- `components/editor/EditorPage.tsx` (wire the Share button)
+- `components/editor/EditorPage.tsx` / `EditorHeader.tsx` (add the Share button to the editor header, next to Export; 006 leaves no stub. The header layout is in 006 D7)
 - `app/v/[token]/page.tsx`, `app/v/[token]/not-found.tsx`
 - `components/viewer/ViewerPage.tsx` (client), `components/viewer/TableGuestsSheet.tsx`
 - `e2e/share.spec.ts`
