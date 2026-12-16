@@ -2,7 +2,8 @@
 
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { DevTestHooks } from "@/components/dev/DevTestHooks";
 import { Editor } from "@/components/editor/Editor";
 import { ExportButton } from "@/components/export/ExportButton";
 import { Button } from "@/components/ui/button";
@@ -10,12 +11,6 @@ import { Switch } from "@/components/ui/switch";
 import { t } from "@/lib/i18n";
 import { createObject, editorReducer } from "@/lib/pattern/ops";
 import { emptyDoc, type PatternDoc } from "@/lib/pattern/schema";
-
-declare global {
-  interface Window {
-    __konva?: unknown;
-  }
-}
 
 const DEBUG_TABLES = 100;
 const DEBUG_ROOM = { w: 2000, h: 1200 };
@@ -46,13 +41,6 @@ export function DevEditorPlayground() {
   const [tapped, setTapped] = useState("");
   const [exportNotes, setExportNotes] = useState(true);
 
-  // D12: the E2E specs find Konva nodes through the namespace (dev page only).
-  useEffect(() => {
-    void import("konva").then((m) => {
-      window.__konva = m.default;
-    });
-  }, []);
-
   return (
     <div className="flex h-dvh flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-1">
@@ -72,9 +60,7 @@ export function DevEditorPlayground() {
         <p data-testid="tapped-table" className="sr-only">
           {tapped}
         </p>
-        <pre data-testid="doc-json" hidden>
-          {JSON.stringify(doc)}
-        </pre>
+        <DevTestHooks doc={doc} />
       </div>
       <div className="min-h-0 flex-1">
         <Editor doc={doc} onChange={setDoc} readOnly={readOnly} onTableTap={setTapped} />

@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
-import { authRedirect } from "@/lib/auth/routes";
+import { authRedirect, isServerActionRequest } from "@/lib/auth/routes";
 import { redirectWithSession, updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
   const { response, hasUser } = await updateSession(request);
+  if (isServerActionRequest(request.method, request.headers)) return response;
   const target = authRedirect(request.nextUrl.pathname, hasUser);
   return target ? redirectWithSession(request, response, target) : response;
 }

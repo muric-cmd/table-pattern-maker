@@ -22,7 +22,8 @@ type Props = {
   submitIcon: IconSvgElement;
   pendingLabel: MessageKey;
   inputRef: RefObject<HTMLInputElement | null>;
-  onSuccess: () => void;
+  /** Receives the saved (trimmed) title. */
+  onSuccess: (title: string) => void;
 };
 
 // The name field shared by the create and rename dialogs. Lives inside DialogContent,
@@ -40,7 +41,7 @@ export function TitleForm(props: Props) {
       if (!parsed.ok) return { ok: false, error: parsed.error, field: "title" };
       formData.set("title", parsed.title);
       const result = await runAction(action, prev, formData);
-      if (result.ok) onSuccess();
+      if (result.ok) onSuccess(parsed.title);
       else if (!result.field) toast.error(t(result.error));
       return result;
     },

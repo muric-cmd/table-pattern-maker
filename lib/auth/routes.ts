@@ -10,3 +10,9 @@ export function authRedirect(pathname: string, hasUser: boolean): AuthRedirect {
   if (hasUser && pathname === "/") return "/patterns";
   return null;
 }
+
+// Server Actions authorize themselves with getUser(). A proxy redirect would be followed silently
+// by fetch, so the action could never answer "signed out" (006 D4); let them through instead.
+export function isServerActionRequest(method: string, headers: Headers): boolean {
+  return method === "POST" && headers.has("next-action");
+}
