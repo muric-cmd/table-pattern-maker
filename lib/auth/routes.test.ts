@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authRedirect, isProtectedPath } from "./routes";
+import { authRedirect, isProtectedPath, isServerActionRequest } from "./routes";
 
 describe("authRedirect()", () => {
   it.each(["/patterns", "/patterns/abc", "/patterns/abc/x"])(
@@ -38,4 +38,18 @@ describe("isProtectedPath()", () => {
       expect(isProtectedPath(path)).toBe(false);
     },
   );
+});
+
+describe("isServerActionRequest()", () => {
+  it("is true for a POST that carries the next-action header", () => {
+    expect(isServerActionRequest("POST", new Headers({ "next-action": "abc" }))).toBe(true);
+  });
+
+  it.each([
+    ["GET", { "next-action": "abc" }],
+    ["POST", {}],
+    ["GET", {}],
+  ] as const)("is false for %s with headers %o", (method, headers) => {
+    expect(isServerActionRequest(method, new Headers(headers))).toBe(false);
+  });
 });

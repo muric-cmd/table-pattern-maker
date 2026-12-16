@@ -15,6 +15,9 @@ type TableDoc = { id: string; kind: string; guests?: Guest[] };
 
 const created: string[] = [];
 
+// The dev server compiles routes on first use, so steps here can be slower than the defaults allow.
+test.describe.configure({ timeout: 90_000 });
+
 test.afterEach(async () => {
   const { client } = await sessionFor("A");
   for (const id of created.splice(0)) {
@@ -60,7 +63,7 @@ async function storedDoc(id: string): Promise<unknown> {
 /** Waits for the "Saving…" → "Saved" cycle that follows an edit. */
 async function expectSaved(page: Page): Promise<void> {
   await expect(saveStatus(page)).toHaveText("Saving…");
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
 }
 
 /** Adds a round table (left selected) and returns its id. */
@@ -101,7 +104,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   const dialog = page.getByRole("dialog", { name: "Rename venue" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(to);
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(header(page).getByRole("button", { name: `Rename ${to}` })).toBeVisible();
 }
 
@@ -145,18 +148,18 @@ test.beforeEach(async ({ page }) => {
 test("1. edits persist across a reload and match the database row", async ({ page }, testInfo) => {
   const id = await newPattern();
   await openPattern(page, id);
-  await expect(header(page).getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(header(page).getByRole("button", { name: "Back", exact: true })).toBeVisible();
   await expect(header(page).getByRole("button", { name: "Export" })).toBeVisible();
 
   await addRound(page);
   await bar(page, "Done").click();
   await addTableWithGuests(page, testInfo, [{ name: "Ana", note: "vegetarian" }]);
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
   await expect.poll(() => storedDoc(id)).toEqual(await readDoc(page));
 
   await page.reload();
   await waitForStage(page);
-  const doc = (await readDoc(page)) as Doc & { objects: TableDoc[] };
+  const doc = (await readDoc(page)) as unknown as { objects: TableDoc[] };
   expect(doc.objects.filter((o) => o.kind === "round")).toHaveLength(2);
   expect(doc.objects.flatMap((o) => o.guests ?? [])).toEqual([
     expect.objectContaining({ name: "Ana", note: "vegetarian" }),
@@ -180,7 +183,7 @@ test("2. nothing saves while a drag is still held; one save follows the drop", a
 
   await release();
   await expect.poll(saves, { timeout: 2500 }).toBe(before + 1);
-  await expect(saveStatus(page)).toHaveText("Saved");
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
   expect(saves()).toBe(before + 1);
 });
 
@@ -188,7 +191,6 @@ test("3. offline: quiet retries, then Not saved + one toast; the leave warning; 
   page,
   context,
 }) => {
-  test.setTimeout(90_000);
   const id = await newPattern();
   await openPattern(page, id);
 
@@ -232,7 +234,7 @@ test("4. signed out: explains, keeps the edit, and Retry saves after signing in 
 
   await loginAs(page, "A");
   await retry.click();
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
   await page.reload();
   await waitForStage(page);
   expect((await readDoc(page)).objects).toHaveLength(1);
@@ -242,9 +244,9 @@ test("5. Back saves the pending change first, then opens the dashboard", async (
   const id = await newPattern("Back venue");
   await openPattern(page, id);
   await addRound(page);
-  await header(page).getByRole("button", { name: "Back" }).click();
+  await header(page).getByRole("button", { name: "Back", exact: true }).click();
 
-  await expect(page).toHaveURL(/\/patterns$/);
+  await expect(page).toHaveURL(/\/patterns$/, { timeout: 15_000 });
   const card = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Back venue" }) });
   await expect(card.getByText("Edited just now")).toBeVisible();
   expect(((await storedDoc(id)) as Doc).objects).toHaveLength(1);
@@ -260,7 +262,7 @@ test("6. rename from the header keeps unsaved edits; export uses the current tit
   const id = await newPattern("Rename venue");
   await openPattern(page, id);
   await addTableWithGuests(page, testInfo, [{ name: "Ana", note: "vegetarian" }]);
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
 
   await rename(page, "Rename venue", "Party");
   await addRound(page);
@@ -278,7 +280,7 @@ test("6. rename from the header keeps unsaved edits; export uses the current tit
   expect(lines).toContain("Ana (vegetarian)");
   expect(lines).toContain("Total guests: 1");
 
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 15_000 });
   expect(((await storedDoc(id)) as Doc).objects).toHaveLength(2);
 });
 
@@ -315,7 +317,7 @@ test("9. header layout: two rows on a portrait phone, one row when wide; no page
   const id = await newPattern(title);
   await openPattern(page, id);
 
-  const back = header(page).getByRole("button", { name: "Back" });
+  const back = header(page).getByRole("button", { name: "Back", exact: true });
   const titleButton = header(page).getByRole("button", { name: `Rename ${title}` });
   const exportButton = header(page).getByRole("button", { name: "Export" });
   for (const button of [back, titleButton, exportButton]) await expectTall(button);

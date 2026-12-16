@@ -138,12 +138,12 @@ test("user B never sees user A's pattern", async ({ page }) => {
   await expect(page.getByText(title)).toHaveCount(0);
 
   await page.goto(`/patterns/${id}`);
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByText("This venue doesn't exist or isn't yours.")).toBeVisible();
 });
 
 test("a malformed pattern id shows the 404 page", async ({ page }) => {
   await page.goto("/patterns/not-a-uuid");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByText("This venue doesn't exist or isn't yours.")).toBeVisible();
 });
 
 // Keep last: signing out revokes user A's session everywhere.
