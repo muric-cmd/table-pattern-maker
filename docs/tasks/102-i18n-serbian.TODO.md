@@ -28,13 +28,13 @@
 Latin Serbian, other languages, translating user-entered content, a per-pattern language.
 
 ## Tests to write first
-- `i18n.test.ts`: the `en` and `sr-Cyrl` key sets are equal. No `sr-Cyrl` value is empty. No Latin letters in `sr-Cyrl` values except allowed tokens (`.txt`, `.docx`, `Google`).
+- `i18n.test.ts`: the `en` and `sr-Cyrl` key sets are equal. No `sr-Cyrl` value is empty. No Latin letters in `sr-Cyrl` values except allowed tokens (`PDF`, `Excel`, `Google`).
 - Export test: the Serbian labels fixture matches. The English fixture is unchanged.
 - `e2e/i18n.spec.ts`: toggle to СР on the landing page → the Google button text is in Cyrillic → reload keeps Cyrillic → `<html lang="sr-Cyrl">`.
 
 ## Acceptance criteria
 - [ ] No English text remains anywhere in the UI when СР is selected (manual walkthrough).
-- [ ] Exports downloaded in Serbian use the Cyrillic labels, and the .txt opens correctly in Windows Notepad (BOM from 008).
+- [ ] Exports downloaded in Serbian use the Cyrillic labels, and the PDF and Excel files show the Cyrillic labels correctly.
 
 ## Definition of Done
 `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm exec playwright test e2e/i18n.spec.ts`

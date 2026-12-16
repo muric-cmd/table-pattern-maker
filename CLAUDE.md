@@ -4,7 +4,7 @@
 
 ## What this is
 A mobile-first web app. A creator draws a venue, places tables and seats guests, then shares a view-only link.
-Viewers (no account) tap tables to see guests and download the guest list (.txt/.docx).
+Viewers (no account) tap tables to see guests and download the guest list (PDF/Excel).
 - Source of truth: `docs/PRD.md`
 - Work breakdown: `docs/tasks/` (status in the file extension: `.TODO` → `.REWORK` / `.QA` → `.DONE`)
 - Prompts (Plan / Implement / Review): `docs/PROMPTS.md`
@@ -29,7 +29,7 @@ Viewers (no account) tap tables to see guests and download the guest list (.txt/
 - shadcn/ui (`components/ui/*`); don't hand-roll dialogs, drawers or switches
 - Supabase (Google auth, Postgres + RLS) via `@supabase/ssr`
 - konva + react-konva (client-only, `next/dynamic` with `ssr:false`)
-- zod · docx · Vitest + Testing Library · Playwright
+- zod · pdfmake · write-excel-file · Vitest + Testing Library · Playwright
 
 ## Architecture rules
 - Every rule (placement, collisions, numbering, limits, export format) lives in pure TS in `lib/pattern/*` and `lib/export/*`. UI only calls these functions and never re-implements them.

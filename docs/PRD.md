@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0 (2026-12-13) |
+| Version | 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
 | Status | Approved for build |
 | Owner | Project owner (creator of the 18th birthday event) |
 | Delivery model | Spec-driven, **one AI agent per task** (see `docs/tasks/`) |
@@ -13,7 +13,7 @@
 # Part 1: Product Requirements (PRD)
 
 ## 1. Overview
-Table Pattern Maker is a mobile-first web app. A **creator** draws a simple schema of a venue, places tables, and seats guests at them. The creator saves the pattern to their account and shares a link. A **viewer** opens the link without an account, sees the layout, taps a table to see who sits there, and downloads a guest list (.txt or .docx). The list is generated **only from data the creator entered**.
+Table Pattern Maker is a mobile-first web app. A **creator** draws a simple schema of a venue, places tables, and seats guests at them. The creator saves the pattern to their account and shares a link. A **viewer** opens the link without an account, sees the layout, taps a table to see who sits there, and downloads a guest list (PDF or Excel). The list is generated **only from data the creator entered**.
 
 **Why:** to organise the owner's 18th birthday seating.
 
@@ -23,18 +23,18 @@ Table Pattern Maker is a mobile-first web app. A **creator** draws a simple sche
 | Role | Account | Can do |
 |---|---|---|
 | Creator | Required (Google sign-in) | Create, rename and delete patterns. Edit layout, tables and guests. Share, unshare and regenerate the link. Toggle note visibility. Export with notes. |
-| Viewer | None | Open a shared link, pan and zoom the layout, tap a table to see its guests (plus notes if the creator allows), and download .txt/.docx (notes only if allowed). |
+| Viewer | None | Open a shared link, pan and zoom the layout, tap a table to see its guests (plus notes if the creator allows), and download PDF/Excel (notes only if allowed). |
 
 ## 3. Scope
 
 ### 3.1 In scope: Phase A (ship tonight)
-Google auth · pattern dashboard · canvas editor (room, round/rect tables, walls, areas with NO SPACE) · placement rules · zoom/pan · table numbering and names · guests with notes · autosave · share link (on/off/copy/regenerate) · notes visibility toggle · public viewer · .txt and .docx export · English UI with centralised strings · Vitest unit tests and Playwright E2E per task · deploy to Vercel.
+Google auth · pattern dashboard · canvas editor (room, round/rect tables, walls, areas with NO SPACE) · placement rules · zoom/pan · table numbering and names · guests with notes · autosave · share link (on/off/copy/regenerate) · notes visibility toggle · public viewer · PDF and Excel export · English UI with centralised strings · Vitest unit tests and Playwright E2E per task · deploy to Vercel.
 
 ### 3.2 In scope: Phase B (after tonight)
 Undo/redo · Serbian (Cyrillic) UI with a language toggle · full E2E suite in CI.
 
 ### 3.3 Out of scope (do NOT build)
-Realtime or multi-user collaboration · seat capacity/limits · seat dots · real-world units (meters) · free-angle rotation · diagonal walls · freehand/polygon rooms · plus-ones, RSVP, invitations or emails to guests · guest master list / drag-to-assign · preset icons (stage, bar…) · image/PDF export of the layout · templates · payments · admin panel · analytics · offline mode · any login method other than Google · languages other than English and Serbian Cyrillic.
+Realtime or multi-user collaboration · seat capacity/limits · seat dots · real-world units (meters) · free-angle rotation · diagonal walls · freehand/polygon rooms · plus-ones, RSVP, invitations or emails to guests · guest master list / drag-to-assign · preset icons (stage, bar…) · an image or PDF of the layout/venue drawing (the **guest-list** PDF of FR-19 is in scope; it contains no drawing) · templates · payments · admin panel · analytics · offline mode · any login method other than Google · languages other than English and Serbian Cyrillic.
 
 ## 4. Functional requirements
 Each FR has acceptance criteria (AC). Phase in brackets.
@@ -74,8 +74,8 @@ Each FR has acceptance criteria (AC). Phase in brackets.
 - **FR-18 Public viewer** [A]. `/v/<token>` works without an account and shows the title and a read-only canvas with zoom/pan/Fit. Tapping a table opens a sheet listing its guests (with notes if allowed). The page is not indexed by search engines.
 
 ### Export
-- **FR-19 .txt export** [A]. Download `<title>-guest-list.txt` in the exact format of §7.
-- **FR-20 .docx export** [A]. Download `<title>-guest-list.docx` with the same content: table headers bold, guests as bullets, "Guests: N" and a bold final total.
+- **FR-19 PDF export** [A]. Download `<title>-guest-list.pdf` (A4 portrait) with the §7 content: the pattern title as a bold heading, bold table headers, guests as bullets, "Guests: N", a bold final total, and a "Page X of Y" footer.
+- **FR-20 Excel export** [A]. Download `<title>-guest-list.xlsx` with one sheet "Guest list": the bold title in A1, row 2 empty, then the §7 lines one per row in column A (table headers and the total bold). Every cell is text, never a formula.
 - **FR-21 Export permissions** [A]. Both the creator and viewers can export. The creator's export always includes notes. A viewer's export includes notes only if FR-17 is on.
 
 ### UI language
@@ -88,7 +88,7 @@ Each FR has acceptance criteria (AC). Phase in brackets.
 - **NFR-02 Simplicity:** touch targets ≥ 44×44 px. Buttons show an icon **and** a text label. Every gesture has a button alternative. Wording is plain ("Add guest", not "Create entity").
 - **NFR-03 Free tooling only:** Supabase Free, Vercel Hobby, Google Cloud OAuth (free), and open-source npm packages.
 - **NFR-04 Security & privacy:** RLS on every table. There is no anon access to tables, and viewers only use the `get_shared_pattern` RPC. No service-role key in the app. Notes are stripped server-side. Viewer pages use `noindex`.
-- **NFR-05 Performance:** the editor stays smooth (no visible lag) with 100 objects on a mid-range phone. Konva and docx are loaded client-side/lazily and never block the landing page.
+- **NFR-05 Performance:** the editor stays smooth (no visible lag) with 100 objects on a mid-range phone. Konva, pdfmake and write-excel-file are loaded client-side/lazily and never block the landing page.
 - **NFR-06 Robustness:** every saved document is validated with zod on the server. Limits: 300 objects, 50 guests per table, and a document under 500 KB (DB check).
 - **NFR-07 Accessibility (basic):** buttons have labels, there is focus management in sheets and dialogs, and colour is never the only signal (NO SPACE uses hatching plus a label).
 
@@ -141,7 +141,9 @@ Rules:
 - `(name)` appears only if the table has a name. `(note)` appears only if the guest has a note **and** notes are included.
 - Tables with 0 guests are listed with `Guests: 0`. With no tables at all, the file contains only `Total guests: 0`.
 - Lines end with `\n` and the file ends with a single trailing newline.
-- The file name is the slugified title plus `-guest-list.txt` or `.docx`.
+- The file name is the slugified title plus `-guest-list.pdf` or `-guest-list.xlsx`.
+
+**Rendering.** The §7 text above is the canonical content (the line-ending rules describe that text; the files carry it as follows). Both files start with the pattern title as a bold line. PDF: table headers and the total are bold, guests are a real bulleted list (shown without the leading `- `), and blank lines become spacing. Excel: A1 is the title, row 2 is empty, then each §7 line is one row in column A (blank lines are empty rows), and table headers and the total are bold.
 
 ## 8. Routes
 | Route | Access | Purpose |
@@ -155,7 +157,7 @@ Rules:
 | `proxy.ts` | — | Session refresh + guard (Next 16 replaces `middleware` with `proxy`) |
 
 ## 9. Tech stack (all free)
-Next.js 16.5.1 (App Router) · React 19.3 · TypeScript · Tailwind CSS 4 · shadcn/ui (Button, Drawer, Dialog, AlertDialog, Input, Textarea, Switch, Checkbox, Sonner) · Supabase (Auth with Google, Postgres, RLS) with `@supabase/supabase-js` and `@supabase/ssr` · `konva` + `react-konva` · `zod` · `docx` · Vitest + Testing Library + jsdom · Playwright · Vercel Hobby.
+Next.js 16.5.1 (App Router) · React 19.3 · TypeScript · Tailwind CSS 4 · shadcn/ui (Button, Drawer, Dialog, AlertDialog, Input, Textarea, Switch, Checkbox, Sonner) · Supabase (Auth with Google, Postgres, RLS) with `@supabase/supabase-js` and `@supabase/ssr` · `konva` + `react-konva` · `zod` · `pdfmake` · `write-excel-file` · Vitest + Testing Library + jsdom · Playwright · Vercel Hobby.
 
 ## 10. Facts, assumptions, recommendations
 
@@ -175,7 +177,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 **Recommendations**
 - Build pure logic (001) first and keep all rules inside it, so the UI can't drift.
 - Test touch on a real phone as soon as 004 lands.
-- Cut order if time runs out tonight: notes polish → .docx → regenerate link → pinch zoom (keep the +/− buttons). The viewer and .txt export must ship.
+- Cut order if time runs out tonight: notes polish → Excel → regenerate link → pinch zoom (keep the +/− buttons). The viewer and PDF export must ship.
 
 ## 11. Decision log
 | # | Decision |
@@ -205,6 +207,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 | Q29 | Vercel Hobby |
 | Q30 | Vitest + Playwright |
 | Q32/Q33/Q34 | Deadline tonight → two phases; i18n and undo/redo deferred |
+| Q35 | PDF + Excel replace .txt/.docx (2026-12-15) |
 
 ## 12. Risks & trade-offs
 | Risk | Impact | Mitigation |
@@ -249,7 +252,7 @@ Run order: **[000] → [001 ∥ 002 ∥ 004] → [003 ∥ 005 ∥ 008] → [006]
 | 004 | Canvas editor component | 000 (uses 001) | 2 | A | FR-06…FR-12 |
 | 003 | Dashboard | 002 | 3 | A | FR-03, FR-04, FR-05 |
 | 005 | Table & guests sheet | 001, 004 | 3 | A | FR-13, FR-14 |
-| 008 | Export .txt + .docx | 001 | 3 | A | FR-19, FR-20, FR-21 |
+| 008 | Export PDF + Excel | 001 | 3 | A | FR-19, FR-20, FR-21 |
 | 006 | Editor page + autosave | 003, 004, 005, 008 | 4 | A | FR-15 |
 | 007 | Sharing + public viewer | 002, 006, 008 | 5 | A | FR-16, FR-17, FR-18, FR-21 |
 | 009 | Deploy + production smoke | all A | 6 | A | all A |
@@ -275,5 +278,5 @@ Task specs: `docs/tasks/<ID>-<slug>.TODO.md` (status in the extension: `.TODO` �
 - [ ] Add guests with one note, rename a table, change a number (a duplicate is refused).
 - [ ] Reload → everything persisted. The indicator shows "Saved".
 - [ ] Share on, notes off → open the link in a private window on another phone → tap a table → names without notes.
-- [ ] Download .txt and .docx as the viewer → they match §7 with no notes. The creator export includes notes.
+- [ ] Download the PDF and Excel files as the viewer → they match §7 with no notes. The creator export includes notes.
 - [ ] Sharing off → the link shows "This link is off or doesn't exist". Regenerate → the old link is dead.

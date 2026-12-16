@@ -21,7 +21,7 @@
 
 ## Spec
 - `page.tsx`: `const { id } = await params`. Select `id, title, doc, share_enabled, share_token, show_notes` via the server client (RLS). If there is no row, call `notFound()`. Parse `doc` with `PatternDocSchema.safeParse`. If parsing fails, fall back to `emptyDoc()` and log server-side (this should never happen). Render `<EditorPage initial={...} />`.
-- Header (compact, one row on mobile): ← back to `/patterns` · title (truncated) · `SaveIndicator` · **Share** button (renders a disabled stub until 007 wires it) · `ExportButtons` with `includeNotes={true}` and the **current** doc.
+- Header (compact, one row on mobile): ← back to `/patterns` · title (truncated) · `SaveIndicator` · **Share** button (renders a disabled stub until 007 wires it) · `ExportButton` (`components/export/ExportButton.tsx`) with `includeNotes={true}` and the **current** doc.
 - `useAutosave(doc, save, { delay: 1000 })`:
   - It runs on every doc change except the initial value.
   - It debounces for 1000 ms and then calls `save`.

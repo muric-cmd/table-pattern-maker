@@ -32,7 +32,7 @@ All three actions call `getUser()`, update with RLS, and return the new state. T
 - `const { token } = await params`. Create an anon/server client and call `rpc('get_shared_pattern', { p_token: token })`. If the result is null, call `notFound()`. The not-found page says "This link is off or doesn't exist." and has no sign-in pressure.
 - `export const metadata = { robots: { index: false, follow: false } }`. The title is the pattern title.
 - `ViewerPage`:
-  - The header shows the title and `ExportButtons` with `doc` and `includeNotes={show_notes}`. The doc is already stripped by SQL; `includeNotes` only controls formatting.
+  - The header shows the title and `ExportButton` (`components/export/ExportButton.tsx`) with `doc`, `title` and `includeNotes={show_notes}`. The doc is already stripped by SQL; `includeNotes` only controls formatting.
   - The body is `<Editor doc={doc} readOnly onTableTap={open} />` (pan, zoom and Fit work).
 - `TableGuestsSheet`: a Drawer titled "Table {n} · {name}" with a numbered list of guests (note below the name, muted, only if it exists in the data) and "{n} guests".
 - No editing controls, no sign-in prompts, no autosave.
@@ -44,8 +44,8 @@ Password-protected links, expiry dates, view counts, comments, viewers searching
 - `e2e/share.spec.ts` (mobile):
   1. As A, create a pattern with 2 tables, and give Ana the note "vegetarian". Open Share, turn sharing on, copy the link (read it from the input).
   2. New browser context (no cookies): open the link → the layout is visible → tap table 1 → "Ana" is visible and "vegetarian" is **not** in the page HTML.
-  3. Viewer downloads .txt (`page.waitForEvent('download')`), and the content has no "vegetarian".
-  4. As A, turn "Show notes" on → the viewer reloads → "vegetarian" is visible and appears in the .txt.
+  3. Viewer downloads the **.xlsx** (Export → Excel file, `page.waitForEvent('download')`), and its cells have no "vegetarian" (read it with `readXlsx` from `lib/export/readback.test-utils.ts`, from 008).
+  4. As A, turn "Show notes" on → the viewer reloads → "vegetarian" is visible and appears in the .xlsx.
   5. As A, regenerate the link → the old link shows the not-found text and the new one works.
   6. As A, turn sharing off → the new link shows the not-found text.
 - Unit: the ShareDialog renders the link only when sharing is enabled.
