@@ -202,3 +202,6 @@ Share button and dialog (007, D8) · conflict detection, locking or merging (D5)
 
 ## Manual steps (human)
 None before implementing: no migration, no new dependency, no new env var (the E2E users A/B from 002/003 are reused). Phone checks of the editor page go into the normal Manual QA after deploy.
+
+## Notes
+- Starting Git revision: `9f7255e6c4e82b7c0459b472bc6d4971e609c223` (branch `task/006-editor-page-autosave` already matched `master`, so no fast-forward was needed).

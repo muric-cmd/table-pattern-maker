@@ -54,6 +54,16 @@ describe("RenameDialog", () => {
     expect(formData.get("id")).toBe(ID);
   });
 
+  it("passes the trimmed new title to onRenamed after a successful rename", async () => {
+    const onRenamed = vi.fn();
+    render(<RenameDialog id={ID} title="My venue" onRenamed={onRenamed} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "  Birthday  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onRenamed).toHaveBeenCalledExactlyOnceWith("Birthday"));
+  });
+
   it("shows an icon next to the label on every dialog button", () => {
     openDialog();
     for (const name of ["Cancel", "Save"]) {
