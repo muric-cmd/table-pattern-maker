@@ -14,3 +14,9 @@ export async function createPatternAs(user: TestUser, title: string): Promise<st
   if (error || !data) throw new Error(`Could not create a pattern as ${user}: ${error?.message}`);
   return (data as { id: string }).id;
 }
+
+export async function seedDocAs(user: TestUser, id: string, doc: unknown): Promise<void> {
+  const { client } = await sessionFor(user);
+  const { error } = await client.from("patterns").update({ doc }).eq("id", id);
+  if (error) throw new Error(`Could not seed pattern ${id} as ${user}: ${error.message}`);
+}
