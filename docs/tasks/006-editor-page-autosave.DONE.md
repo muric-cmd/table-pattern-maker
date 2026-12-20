@@ -217,3 +217,60 @@ None before implementing: no migration, no new dependency, no new env var (the E
 - **Pre-existing, not changed:** `e2e/dashboard.spec.ts` fails when its three projects run in parallel. They share user A, and `deleteAllPatterns` in `beforeEach` deletes the other projects' patterns. It passes 27/27 with `--workers=1`. For the same reason, running `dashboard.spec.ts` together with `autosave.spec.ts` can delete patterns mid-test, and its last test (Sign out) revokes user A's session everywhere. Worth handling in 103.
 - **For 007:** add Share to `EditorHeader` next to `ExportButton`. In the D7 grid it goes in the last column on both layouts, so add one `auto` column to both grid templates, or wrap Export + Share in one cell. `EditorPage` props are `{ id, title, initialDoc }`. 007 will likely add `shareEnabled`, `shareToken` and `showNotes` as initial values, selected in `page.tsx`, which today selects only `id, title, doc`.
 - AC 17 check: after `pnpm build`, neither `doc-json` nor `__konva` appears anywhere under `.next/static` or `.next/server/app/patterns`.
+
+## Manual QA
+Review on 2026-12-20, at HEAD `577e9d6`, against start revision `9f7255e`. **No FAIL.**
+
+**Checks run:** `pnpm typecheck` passed (exit 0). `pnpm lint` passed (exit 0). `pnpm test` passed: 28 files, 391 tests. Supabase MCP (dev, read-only): `patterns` has RLS enabled, owner-only SELECT and UPDATE policies (`owner_id = auth.uid()`), no `anon` grant, a `patterns_doc_size` check under 512 000 bytes, and a `patterns_set_updated_at` BEFORE UPDATE trigger that sets `updated_at := now()`. A throwaway `scripts/verify.ts` was run and then deleted. Playwright and `pnpm build` were not run (the review prompt doesn't allow them).
+
+| AC | Verdict | Evidence / reason |
+|---|---|---|
+| 1 | MANUAL | Step 1 |
+| 2 | MANUAL | Hook debounce passes unit tests 2 and 3b. The no-save-mid-drag rule depends on the 004 Editor in a real browser (step 2). |
+| 3 | PASS | `useAutosave.test.ts` tests 3, 3b and 9b pass: no second call while one is in flight, and exactly one follow-up with the latest doc. |
+| 4 | MANUAL | Step 3 |
+| 5 | MANUAL | Hook logic passes unit tests 4, 7 and 8, and the indicator text passes `SaveIndicator.test.tsx`. The toast and the real offline/online flow need a browser (step 4). |
+| 6 | PASS | `useAutosave.test.ts` test 6 passes: a save that never resolves becomes `network` after 15 s, enters retries, and its late result is ignored. Test 6b covers a thrown save. Step 5 is an optional end-to-end confirmation. |
+| 7 | MANUAL | Steps 6–7. One uncertainty (U1) is below. |
+| 8 | PASS | `actions.test.ts`: 301 objects, an unknown key and a malformed id each return `ok:false` with `from()` never called. `useAutosave.test.ts` test 5 (`invalid`) puts the hook in `error`. `SaveIndicator.test.tsx` shows `error` as "Not saved". |
+| 9 | MANUAL | Unit test 10 passes (`defaultPrevented` while pending/saving/error, not while saved). Whether the browser actually shows a prompt is browser-specific (step 8). |
+| 10 | MANUAL | `flush()` passes unit tests 9–9d. The DB trigger that bumps `updated_at` is confirmed. Navigation needs a browser (step 9). |
+| 11 | PASS | `useAutosave.test.ts` test 11 passes: `visibilitychange` with `hidden` saves at once. |
+| 12 | MANUAL | `RenameDialog.test.tsx` passes: `onRenamed` receives the trimmed title. The no-revert / no-"Loading…" part on server re-render needs a browser (step 10). |
+| 13 | MANUAL | Step 11 |
+| 14 | MANUAL | RLS confirms another owner's row is invisible (SELECT policy). The rendered page needs a browser (step 12). |
+| 15 | MANUAL | The verify script fed `PatternDocSchema` `{"version":2}`, a doc whose guest name was a marker string, and a doc with an unknown key. The logged paths were `["version","room","objects"]`, `["objects.0.guests.0.note"]` and `[""]`, with no values leaked. The page render, the server log and "row unchanged" need step 13. |
+| 16 | MANUAL | Step 14 |
+| 17 | PASS | The verify script rendered `DevTestHooks` in jsdom. With `NODE_ENV=production`: no `doc-json` and no `window.__konva`. With `development`: both present. The existing `.next` production build contains no `doc-json` or `__konva` under `.next/static` or `.next/server/app`. That build includes 006 code, but it is from 2026-12-16 12:01 and the commits are from 12:10, and it was not rebuilt. |
+| 18 | PASS | `pnpm typecheck` passes, and `t()` only accepts `MessageKey`. A grep of the 9 new or changed UI files found no JSX text literals and no literal `aria-label`/`title`/`placeholder` attributes. A grep for `placeholder.editorSoon` / `placeholder.back` found nothing. |
+
+**Uncertainties (not defects, not resolved by assuming):**
+- **U1, revoked session (AC 7 / D4).** Test 4 of the e2e clears the cookies, so `saveDoc`'s `getUser()` sets no cookies. With a *revoked* session (cookies still present, e.g. after a sign-out elsewhere), supabase-js may clear the cookies inside the action. Per the Next docs, setting cookies in an action re-renders the current page. That re-render runs `requireUser()`, which may `redirect('/')` and lose the on-screen edits. Not observed. Step 7 checks it.
+- **U2.** The "Back during a hung save" measurement in Notes is the implementer's own and wasn't re-run.
+- **U3.** Commit `577e9d6` (removes `experimental.agentFeedback` from `next.config.ts` and its block from `AGENTS.md`) is on this branch but is not 006 scope. It looks owner-made and harmless. Confirm it belongs here before merging.
+- **U4.** `beforeunload` calls only `preventDefault()`, as the spec says. Older Safari versions may need `returnValue` as well (step 8).
+
+**Steps** (run `pnpm dev`, sign in as a test user, use desktop Chrome unless a step says otherwise. In DevTools → Network, Server Action saves show up as `POST /patterns/<id>` with a `next-action` request header.)
+1. **AC 1.** On `/patterns`, tap a venue that has tables and guests. Expected: a short "Loading…", then a header with **Back**, the title with a pencil icon, a check icon with **Saved**, and **Export**. The canvas shows the stored tables, guests and notes.
+2. **AC 2.** With Network open, add one table. Expected: "Saving…" → "Saved", and exactly one save POST about 1 s after the add. Add three tables less than 1 s apart. Expected: one POST, about 1 s after the last one. Press and hold a table, move it around for 5 s without releasing. Expected: no POST during the hold, then exactly one POST within about 1.5 s of releasing.
+3. **AC 4.** After "Saved", reload. Expected: the same layout. In the Supabase dashboard SQL editor (dev), run `select doc from patterns where id = '<id>'`. Expected: the same tables, guest names and notes as on screen.
+4. **AC 5.**
+   - (a) Set Network to **Offline**. Add a table. Expected: "Saving…" for about 20 s, then red **Not saved** + **Retry**, and exactly one toast: "Couldn't save your changes. Check your connection and tap Retry." The table stays on the canvas.
+   - (b) Set Network back to **No throttling**. Expected: it saves without a tap and shows **Saved**.
+   - (c) Block the request URL pattern `*patterns*` (Network → right-click → Block request URL). Add a table and wait for **Not saved**. Unblock it, then tap **Retry**. Expected: **Saved**.
+5. **AC 6 (optional).** Add a custom throttling profile with 20 000 ms latency, select it, and add a table. Expected: it never stays on "Saving…" forever. It reaches **Not saved** + Retry within about 2 minutes.
+6. **AC 7.** Open the editor. In DevTools → Application → Cookies, delete every `sb-*` cookie for this host. Add a table. Expected: **Not saved** and the toast "You were signed out. Sign in again in a new tab, then tap Retry." The page doesn't navigate and the table stays. Sign in again in a new tab, come back and tap **Retry**. Expected: **Saved**. Reload: the table is there.
+7. **AC 7 / U1.** Sign in with the same account in a normal window (W1) and an incognito window (W2). In W1, open the editor. In W2, tap **Sign out** on the dashboard. In W1, add a table. Expected: W1 stays on the editor with **Not saved** + the signed-out toast, and the table is still visible. **If W1 jumps to the sign-in page or the table disappears, report it as a defect.**
+8. **AC 9.** Add a table and try to close the tab within 1 s. Expected: the browser's "Leave site?" prompt. Cancel it. Go offline until **Not saved**, then try to close. Expected: the prompt again. Go back online and wait for **Saved**, then close. Expected: no prompt. If a Mac/iPhone is available, repeat once in Safari.
+9. **AC 10.**
+   - (a) Rename the venue from the header to "QA venue 2", add a table, and tap **Back** at once. Expected: Back shows a spinner, then the dashboard opens and the card shows "QA venue 2" and "Edited just now". Reopen the venue: the table is there.
+   - (b) Go offline, add a table and tap **Back**. Expected: a spinner, then the page stays on the editor with **Not saved** + Retry (no 20 s of quiet retries).
+10. **AC 12.** Add a table and, within 1 s, tap the title and rename it to "Birthday party", then Save. Expected: the "Venue renamed" toast, and the header shows "Birthday party". The just-added table is still on the canvas, no "Loading…" line appears, and the status ends at **Saved**. On desktop, hovering the title shows the full name.
+11. **AC 13.** Open a table and add guest "Ana" with note "vegetarian". Close the sheet and tap **Export → PDF** at once. Expected: the file is named `birthday-party-guest-list.pdf` and contains "Birthday party" and "Ana (vegetarian)". Repeat with **Excel**: the `.xlsx` contains Ana with the note.
+12. **AC 14.** As user A, copy a venue URL. As user B (another browser), open it. Expected: "This venue doesn't exist or isn't yours." and a **Back to your venues** button (icon + text) that opens `/patterns`. Open `/patterns/00000000-0000-4000-8000-000000000000` and `/patterns/not-a-uuid`. Expected: the same text in both.
+13. **AC 15.**
+    - (a) Create a scratch venue. In the Supabase dashboard SQL editor (dev), run `update patterns set doc = '{"version":2}' where id = '<id>'`, then note `updated_at`.
+    - (b) Open `/patterns/<id>`. Expected: "This venue couldn't be opened. Please reload the page." and a Back button, with no canvas and no save status.
+    - (c) Check the `pnpm dev` terminal. Expected: it logs `Stored pattern doc failed validation` with only `id` and `paths: [ 'version', 'room', 'objects' ]`.
+    - (d) Re-run the select. Expected: `doc` and `updated_at` are unchanged. Delete the scratch venue.
+14. **AC 16.** Use the DevTools device toolbar at **390×844**. Expected: two header rows ([Back][Title ✎] / [Saved …][Export]), no horizontal scrollbar, the canvas filling the rest, and no page scroll. Rename to an 80-character title: it truncates with "…". Expected at **360×780**: nothing wraps or overflows. Expected at **915×412** and at desktop 1280×800: one header row. Inspect Back, the title button, Retry (while offline) and Export. Expected: each is at least 44 px tall and shows an icon and a text label.
