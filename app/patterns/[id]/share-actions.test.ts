@@ -17,7 +17,7 @@ const ROW: Row = { share_enabled: true, share_token: TOKEN, show_notes: false };
 function mockSupabase(user: { id: string } | null, result: UpdateResult = { data: [ROW], error: null }) {
   const select = vi.fn(async () => result);
   const eq = vi.fn(() => ({ select }));
-  const update = vi.fn((_values: Record<string, unknown>) => ({ eq }));
+  const update = vi.fn<(values: Record<string, unknown>) => { eq: typeof eq }>(() => ({ eq }));
   const from = vi.fn(() => ({ update }));
   const client = { auth: { getUser: vi.fn(async () => ({ data: { user }, error: null })) }, from };
   vi.mocked(createClient).mockResolvedValue(client as unknown as Awaited<ReturnType<typeof createClient>>);

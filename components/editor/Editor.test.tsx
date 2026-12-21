@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ComponentProps, type ComponentType, type ReactElement } from "react";
 import { toast } from "sonner";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Area, PatternDoc, PatternObject, RectTable, RoundTable, Wall } from "@/lib/pattern/schema";
 import { ROOM_ID, type CanvasProps } from "./canvasTypes";
 import { Editor } from "./Editor";
@@ -16,13 +16,23 @@ vi.mock("./EditorCanvas", () => ({
   },
 }));
 
-// D10 lazy split: every next/dynamic part loads through React.lazy, like the real thing.
+const loads = vi.hoisted(() => [] as Promise<unknown>[]);
+
+// D10 lazy split: every next/dynamic part is a separate module load. Loading starts when Editor is
+// imported and `beforeAll` waits for all of them, so no test depends on which one ran first.
 vi.mock("next/dynamic", async () => {
   const { createElement, lazy, Suspense } = await import("react");
   return {
     default: <P extends object>(loader: () => Promise<ComponentType<P>>) => {
-      const Lazy = lazy(async () => ({ default: await loader() }));
+      let loaded: ComponentType<P> | null = null;
+      const promise = loader().then((component) => {
+        loaded = component;
+        return { default: component };
+      });
+      loads.push(promise);
+      const Lazy = lazy(() => promise);
       return function Dynamic(props: P) {
+        if (loaded) return createElement(loaded, props);
         return createElement(Suspense, { fallback: null }, createElement(Lazy, props));
       };
     },
@@ -106,6 +116,10 @@ function queryButton(name: string) {
 }
 
 describe("Editor", () => {
+  beforeAll(async () => {
+    await Promise.all(loads);
+  });
+
   beforeEach(() => {
     canvas.props = null;
     vi.mocked(toast.error).mockClear();

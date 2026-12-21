@@ -283,7 +283,8 @@ test("8. malformed and unknown tokens show the same not-found page", async ({ pa
     await page.goto(path);
     await expect(page.getByText(NOT_FOUND)).toBeVisible();
     await expect(page.getByText(NOT_FOUND_HINT)).toBeVisible();
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    // Next adds its own `noindex` tags on not-found output; ours (from app/v/layout.tsx) must be there too.
+    await expect(page.locator('meta[name="robots"][content="noindex, nofollow"]')).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
     await expect(page.getByRole("link")).toHaveCount(0);
   }
@@ -332,4 +333,56 @@ test("9. viewer layout on a phone: one header row, no sideways scroll, zoom work
     await page.getByRole("button", { name: "Fit" }).click();
     await expect.poll(async () => (await stagePosition(page)).scale).toBeCloseTo(fitted.scale, 5);
   }
+});
+
+test("10. editor header: Share fits next to Export in every save state", async ({ page, context }, testInfo) => {
+  const portrait = testInfo.project.name === "mobile";
+  const widths = portrait ? [390, 360] : [page.viewportSize()?.width ?? 0];
+  const id = await newSharedVenue("A very long venue name that has to be cut off in the editor header");
+  await loginAs(page, "A");
+  await page.goto(`/patterns/${id}`);
+  await waitForStage(page);
+  const status = header(page).getByRole("status");
+  const exportButton = header(page).getByRole("button", { name: "Export" });
+  const share = header(page).getByRole("button", { name: "Share", exact: true });
+
+  async function expectFits(state: string) {
+    for (const width of widths) {
+      if (portrait) await page.setViewportSize({ width, height: 844 });
+      const overflowX = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflowX, `${state} @${width}`).toBe(0);
+      const e = await exportButton.boundingBox();
+      const s = await share.boundingBox();
+      const st = await status.boundingBox();
+      if (!e || !s || !st) throw new Error("header not laid out");
+      expect(s.x + s.width, `${state} @${width}: Share inside`).toBeLessThanOrEqual(width);
+      expect(s.x, `${state} @${width}: Share after Export`).toBeGreaterThanOrEqual(e.x + e.width);
+      expect(Math.abs(s.y - e.y), `${state} @${width}: same row`).toBeLessThan(2);
+      expect(s.height).toBeGreaterThanOrEqual(44);
+      for (const button of [exportButton, share]) {
+        const clipped = await button.evaluate((el) => el.scrollWidth > el.clientWidth);
+        expect(clipped, `${state} @${width}: label not cut`).toBe(false);
+      }
+      const retry = status.getByRole("button", { name: "Retry" });
+      if (await retry.count()) {
+        const r = await retry.boundingBox();
+        if (!r) throw new Error("Retry not laid out");
+        expect(r.x + r.width, `${state} @${width}: Retry before Export`).toBeLessThanOrEqual(e.x);
+        expect(await retry.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+      }
+    }
+  }
+
+  await expect(status).toHaveText("Saved");
+  await expectFits("saved");
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Round table", exact: true }).click();
+  await expect(status).toHaveText("Saving…");
+  await expectFits("saving");
+  await expect(status).toContainText("Not saved", { timeout: 30_000 });
+  await expectFits("error");
+  await context.setOffline(false);
 });
