@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.2 (2026-12-16): editor auto-retries saves, rename from the header, no Share stub (Q36) · 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
+| Version | 1.3 (2026-12-20): turning sharing off retires the link, off and regenerate both confirm, Share saves first (Q37) · 1.2 (2026-12-16): editor auto-retries saves, rename from the header, no Share stub (Q36) · 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
 | Status | Approved for build |
 | Owner | Project owner (creator of the 18th birthday event) |
 | Delivery model | Spec-driven, **one AI agent per task** (see `docs/tasks/`) |
@@ -69,6 +69,8 @@ Each FR has acceptance criteria (AC). Phase in brackets.
 
 ### Sharing & viewing
 - **FR-16 Share link** [A]. The Share dialog has a "Link sharing" switch (default off), a Copy link button (with the native share sheet on mobile where available), and "Generate new link" (with a confirmation that the old link stops working). Links use an unguessable token of 144 bits: `/v/<token>`. The link always shows the latest saved version.
+  - Turning the link off asks for confirmation and also **retires** it: the old link never works again, and turning sharing on later gives a **new** link (Q37).
+  - Tapping Share first saves any pending edit, then opens the dialog. If that save fails, the dialog says the latest changes aren't saved yet.
   - AC: with sharing off, or with an old token, the viewer sees "This link is off or doesn't exist."
 - **FR-17 Notes visibility** [A]. Per-pattern switch "Show notes to viewers" (default off). When off, notes are **removed in the database function** before data is sent, so they never reach a viewer's browser.
 - **FR-18 Public viewer** [A]. `/v/<token>` works without an account and shows the title and a read-only canvas with zoom/pan/Fit. Tapping a table opens a sheet listing its guests (with notes if allowed). The page is not indexed by search engines.
@@ -113,7 +115,7 @@ Defaults: round Ø80 · rect 120×60 · wall 200×16 · area 160×100. Minimums:
 | owner_id | uuid not null, default `auth.uid()`, FK `auth.users` on delete cascade |
 | title | text not null default `'My venue'`, check length 1–80 |
 | doc | jsonb not null (empty room by default), check `pg_column_size(doc) < 512000` |
-| share_token | text unique not null, default `translate(encode(extensions.gen_random_bytes(18),'base64'),'+/','-_')` |
+| share_token | text unique not null, default `translate(encode(extensions.gen_random_bytes(18),'base64'),'+/','-_')`. The app replaces it (same format: 18 CSPRNG bytes, base64url, 24 chars) when sharing is turned off and on "Generate new link" |
 | share_enabled | boolean not null default false |
 | show_notes | boolean not null default false |
 | created_at / updated_at | timestamptz, `updated_at` set by trigger |
@@ -209,6 +211,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 | Q32/Q33/Q34 | Deadline tonight → two phases; i18n and undo/redo deferred |
 | Q35 | PDF + Excel replace .txt/.docx (2026-12-15) |
 | Q36 | Editor: auto-retry saves, rename from header, no Share stub (2026-12-16) |
+| Q37 | Sharing: off retires the link, both off and regenerate confirm, token made in the Server Action, no 0002 migration (2026-12-20) |
 
 ## 12. Risks & trade-offs
 | Risk | Impact | Mitigation |
@@ -280,4 +283,4 @@ Task specs: `docs/tasks/<ID>-<slug>.TODO.md` (status in the extension: `.TODO` �
 - [ ] Reload → everything persisted. The indicator shows "Saved".
 - [ ] Share on, notes off → open the link in a private window on another phone → tap a table → names without notes.
 - [ ] Download the PDF and Excel files as the viewer → they match §7 with no notes. The creator export includes notes.
-- [ ] Sharing off → the link shows "This link is off or doesn't exist". Regenerate → the old link is dead.
+- [ ] Sharing off → the link shows "This link is off or doesn't exist". Turn it on again → a new link. Regenerate → the old link is dead.
