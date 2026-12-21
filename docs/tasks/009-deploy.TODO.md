@@ -1,43 +1,157 @@
 # 009: Deploy to Vercel + production smoke test
 
-**Goal:** The app is live on a free Vercel URL, Google sign-in works there, and the full owner checklist passes on real phones.
-**Depends on:** all of Phase A (000–008) · **Parallel with:** — · **PRD refs:** all Phase A FRs, NFR-03, §17
+**Goal:** The app runs on a free `https://<app>.vercel.app` URL backed by its own **prod** Supabase project. Google sign-in works there, a daily keep-alive stops Supabase Free from pausing, a production smoke spec passes against the live URL, and the owner signs off PRD §17 on two real phones.
+**Depends on:** all of Phase A (000–008, all `.DONE.md`) · **Parallel with:** — · **Blocks:** 101, 102 · **PRD refs:** all Phase A FRs, NFR-03, NFR-04, §8, §12, §13, §17
+
+## Journey
+1. **You (human), before the agent starts:** create the prod Supabase project, then import the GitHub repo into Vercel from today's `master` (all of Phase A is already merged and pushed). Set the two prod env vars, deploy, and wire the Vercel URL into Supabase and Google. Sign in once on the live URL to prove OAuth works.
+2. **Agent** on branch `task/009-deploy`: writes the smoke spec and the keep-alive tests first, then the small code and docs changes. It runs the DoD and runs the smoke spec against a local production build and against the live URL.
+3. **Review** → `.QA.md`.
+4. **You:** merge `task/009-deploy` into `master` and push. Vercel redeploys production. Run the smoke spec against prod, check the cron job, and walk through §17 on two phones. Then rename the file to `.DONE.md`.
 
 ## Read first
-- `docs/PRD.md` §13, §17
-- `docs/SETUP.md`
+- `docs/PRD.md` §8, §12, §13, §17
+- `docs/SETUP.md` (especially "Production (done in task 009)")
+- `docs/tasks/003-dashboard.DONE.md` D9 (there is no `/test-login`; E2E logs in by cookie injection on **dev** only)
+- `docs/tasks/004-canvas-editor.DONE.md` Notes ("For 009": the "Add 100 tables" button)
+- `docs/tasks/007-sharing-viewer.DONE.md` Notes ("For 009": `/v/[token]` is dynamic, and Next adds its own `noindex` on not-found)
+- `playwright.config.ts`, `e2e/auth.spec.ts` (the Google-button request check to copy), `e2e/smoke.spec.ts`
+- `app/v/[token]/page.tsx` (how it calls `get_shared_pattern`), `lib/supabase/server.ts`, `lib/supabase/env.ts`, `proxy.ts`, `lib/auth/routes.ts`
+- `components/dev/DevEditorPlayground.tsx`, `lib/i18n/en.ts` (`dev.add100`)
 - `node_modules/next/dist/docs/app/getting-started/deploying.md`
 - `node_modules/next/dist/docs/app/guides/production-checklist.md`
-- `node_modules/next/dist/docs/app/guides/environment-variables.md`
+- `node_modules/next/dist/docs/app/guides/environment-variables.md` (`NEXT_PUBLIC_*` values are **inlined at build time**)
+- `node_modules/next/dist/docs/app/getting-started/route-handlers.md` ("With Cache Components": a GET handler is prerendered unless it reads runtime data)
+- `node_modules/next/dist/docs/app/api-reference/functions/connection.md`
 
-## Files
-- `docs/SETUP.md` (add a "Deploy" section)
-- `app/dev/**`: remove the debug "Add 100 tables" button and keep the production `notFound()` guard (or delete `app/dev` entirely)
-- `README.md`: replace the boilerplate with a short project description, the run/test commands and links to `docs/`
+## Decisions (planning Q&A, 2026-12-21)
+| # | Question | Decision |
+|---|---|---|
+| D1 | Which Supabase project does production use? | **A new, separate prod project** on the Free plan (the second free slot). Google is the only provider and **Email stays off**. Run `0001_patterns.sql` by hand in its SQL Editor. Dev keeps its E2E users. The Supabase MCP stays on dev only. |
+| D2 | Regions | **Leave the defaults** for both Supabase and Vercel. No `regions` in `vercel.json`, and no region changes in the dashboards. |
+| D3 | How Vercel deploys | **Git integration: auto-deploy production from `master` only. Preview deployments are turned off** (Settings → Git → Ignored Build Step, or the equivalent toggle). No build ever runs without the prod env vars. The dev Supabase project gets no Vercel URLs. |
+| D4 | Order of work | **Deploy `master` first.** The human does the manual steps on today's `master` before the agent starts. The agent's changes reach production when the human merges 009. |
+| D5 | `/dev/editor` playground | **Drop the "Add 100 tables" button only.** Remove the button, its handler, the `DEBUG_TABLES` constant and the `dev.add100` string. Keep the playground, its production `notFound()` guard and `DevTestHooks`, because the editor, guests and export E2E specs depend on them. |
+| D6 | Prod smoke checks | **The three from the old spec plus a few public checks** (list below). None of them signs in: production is Google-only. |
+| D7 | Smoke browser profiles | **All three projects:** mobile, mobile-landscape and desktop, as in the local suite. |
+| D8 | Launch cleanup | **Rewrite the README and delete the five unused boilerplate SVGs** in `public/` (`file`, `globe`, `next`, `vercel`, `window`). Keep the default favicon. Add no meta description. |
+| D9 | §17 sign-off | **Two real phones:** the creator on phone 1, and the viewer in a private window on phone 2, both on the public prod URL (no hotspot needed). |
+| D10 | Supabase Free pausing | **Add a daily keep-alive.** A Vercel Cron job (free on Hobby, at most once a day) calls `GET /api/keep-alive`, which makes one `get_shared_pattern` RPC call. This is a new route, so the PRD gets a §8 row and a Q38 entry. |
+| D11 | Who pushes and merges | **The human.** The agent commits on `task/009-deploy` only and never pushes. The human merges into `master` and pushes, which triggers the production deploy. |
+| D12 | Existing dev data | *(Default, not asked; override if wrong.)* **Production starts empty.** Nothing is copied from dev. The owner rebuilds the real venue in prod during or after §17. |
 
-## Spec
-1. Pre-flight: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e` are all green on `main`.
-2. Check that `/dev/editor` returns 404 under `pnpm build && pnpm start`. (There is no `/test-login` route: 003 D9 logs in E2E users by cookie injection.)
-3. Check that no secrets are committed (`git grep -n "service_role\|sb_secret"` finds nothing).
-4. Write the manual Vercel steps below into SETUP.md.
+## Included behavior
+
+### 1. Production smoke spec: `e2e/prod-smoke.spec.ts`
+- Skips itself (`test.skip(!process.env.BASE_URL, …)`) when `BASE_URL` is unset, so `pnpm e2e` is unchanged.
+- Uses no login helper and no `.env.test.local`. It only touches public behavior.
+- Checks:
+  1. `GET /` → 200, and the "Continue with Google" button is visible.
+  2. Clicking it sends the browser to `https://<ref>.supabase.co/auth/v1/authorize` with provider `google`. Stub that request and check only the first hop, as in `e2e/auth.spec.ts`. When `BASE_URL` is **not** localhost, the `<ref>` must **not** be the dev ref `juitvdkutbszprujluuu`. That proves Vercel was built with the prod env vars.
+  3. `/patterns` while signed out → ends on `/` with the Google button.
+  4. `/v/xyz` → "This link is off or doesn't exist." is visible, and the page's robots meta contains `noindex`. Tolerate Next's own not-found `noindex` (007 Notes).
+  5. `/dev/editor` → status 404.
+  6. `GET /auth/signout` → 405.
+  7. `GET /api/keep-alive` → 200 with JSON `{ "ok": true }`.
+- Runs in all three Playwright projects (D7).
+
+### 2. `playwright.config.ts`: a BASE_URL mode
+- `BASE_URL` set → `use.baseURL = BASE_URL`, **no `webServer`**, and `testMatch` limited to `prod-smoke.spec.ts`. That way a stray `BASE_URL=… pnpm e2e` can never point the dev-only specs at production.
+- `BASE_URL` unset → exactly today's behavior: `http://localhost:3000` plus `pnpm dev` as the webServer. `prod-smoke` is still collected but skips.
+
+### 3. Keep-alive: `app/api/keep-alive/route.ts` + `vercel.json`
+- `export async function GET()`: `await connection()` so it is never prerendered at build, then `createClient()` from `lib/supabase/server`. It calls `supabase.rpc('get_shared_pattern', { p_token: 'keep-alive' })`, which always returns `null` and touches no real data.
+  - No error → `200 { ok: true }`. An RPC `error` or a thrown exception → `503 { ok: false }`. The route never leaks the error text.
+  - The response carries `Cache-Control: no-store`.
+- Public, with **no secret** (no `CRON_SECRET`). It does exactly what any visitor to `/v/<bad-token>` already does, so a public route costs nothing and saves an env var. `proxy.ts` runs on it and changes nothing (`authRedirect` returns `null`).
+- `vercel.json` (new, crons only): `{ "crons": [{ "path": "/api/keep-alive", "schedule": "0 6 * * *" }] }`. Daily, which is the Hobby maximum. Vercel runs crons only on **production** deployments.
+- It is not user-facing, so there are no i18n strings. The JSON body is machine-readable only.
+
+### 4. Remove the debug fill (D5)
+- `components/dev/DevEditorPlayground.tsx`: delete the "Add 100 tables" button, its handler and `DEBUG_TABLES`. `lib/i18n/en.ts`: delete `dev.add100`.
+- `/dev/editor` keeps working under `pnpm dev` and returns 404 under `pnpm build && pnpm start` and on Vercel.
+
+### 5. Docs and cleanup
+- `README.md`: replace the create-next-app text with a one-paragraph description, the live URL placeholder, the `pnpm` commands from `CLAUDE.md` (dev, test, e2e, lint, typecheck, build, plus the prod smoke command) and links to `docs/PRD.md`, `docs/SETUP.md` and `docs/tasks/README.md`. Use pnpm only.
+- `public/`: delete `file.svg`, `globe.svg`, `next.svg`, `vercel.svg` and `window.svg`. First confirm with grep that nothing references them.
+- `docs/SETUP.md`: turn "Production (done in task 009)" into a numbered **"Deploy (production)"** section. It covers the manual steps below, plus how to run the smoke spec, how to check the cron job, how to see and resume a paused Supabase project, and the rule that changing a `NEXT_PUBLIC_*` value in Vercel needs a **Redeploy** (values are inlined at build).
+- `docs/PRD.md` → **v1.4** (2026-12-21):
+  - version row
+  - §8: add `/api/keep-alive` | public | "Daily Vercel Cron ping that keeps Supabase Free from pausing"
+  - §11: add **Q38** "Deploy: separate prod Supabase project, auto-deploy master with previews off, daily keep-alive cron, debug fill removed"
+  - §12: change the "Supabase Free pauses" mitigation to "daily keep-alive cron (Q38); resume by hand if it still pauses"
 
 ## Out of scope
-A custom domain, analytics, monitoring, CI (103).
+A custom domain · analytics, monitoring or alerting · CI (103) · Preview deployments, or Vercel URLs on the dev project (D3) · region tuning or `regions` in `vercel.json` (D2) · security headers or other `next.config.ts` changes · a new favicon, meta description or Open Graph image (D8) · deleting `/dev/editor`, `DevTestHooks` or `window.__konva` (D5) · a `CRON_SECRET` or any other new env var · copying dev data to prod (D12) · Supabase CLI, Vercel CLI or automated migrations · any change to FR behavior · undo/redo (101), Serbian (102) · anything in PRD §3.3.
 
 ## Tests to write first
-- `e2e/prod-smoke.spec.ts`: it takes `BASE_URL` from the env and skips unless it is set. `/` shows the Google button, a bad `/v/xyz` shows the not-found text, and `/dev/editor` returns 404.
+- `e2e/prod-smoke.spec.ts`: the seven checks above (§1).
+- `app/api/keep-alive/route.test.ts` (Vitest, mock `@/lib/supabase/server` and `next/server`'s `connection`):
+  - `{ data: null, error: null }` → 200, `{ ok: true }`, `Cache-Control: no-store`. The RPC is called once with `('get_shared_pattern', { p_token: 'keep-alive' })`.
+  - `{ error: {…} }` → 503, `{ ok: false }`, and the error message is not in the body.
+  - The RPC throws → 503, `{ ok: false }`.
+- `vercel.test.ts` at the repo root (or `lib/deploy/vercel.test.ts`; record the choice): reads `vercel.json`. It has exactly one cron, its `path` is `/api/keep-alive`, and its `schedule` runs at most once a day (fixed minute and hour fields, `*` for the rest).
 
 ## Acceptance criteria
-- [ ] `BASE_URL=https://<app>.vercel.app pnpm exec playwright test e2e/prod-smoke.spec.ts` passes.
-- [ ] Every item in PRD §17 is checked by the owner on real phones.
+- [ ] **AC1 Prod DB:** a separate prod Supabase project exists. `0001_patterns.sql` ran there, `supabase/tests/rls.sql` printed `PASS`, Google is enabled and Email is **off**. *(human)*
+- [ ] **AC2 Live:** `https://<app>.vercel.app` serves the app, built from `master` by the Git integration. Preview deployments are off. Vercel has exactly two env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, both prod). *(human)*
+- [ ] **AC3 OAuth:** on the live URL, Continue with Google → `/patterns` with an empty dashboard, and Sign out → `/`. *(human)*
+- [ ] **AC4 Smoke:** after 009 is merged and deployed, `BASE_URL=https://<app>.vercel.app pnpm exec playwright test e2e/prod-smoke.spec.ts` passes in all three projects.
+- [ ] **AC5 Config modes:** with `BASE_URL` unset, `pnpm e2e` behaves as before (it starts `pnpm dev` and `prod-smoke` skips). With `BASE_URL` set, only `prod-smoke` runs and no dev server starts.
+- [ ] **AC6 Keep-alive:** the route unit tests pass, and `pnpm build` lists `/api/keep-alive` as dynamic (not prerendered). After deploy, Vercel → Settings → Cron Jobs lists `/api/keep-alive` daily, and a manual "Run" returns 200. *(last part human)*
+- [ ] **AC7 Debug fill gone:** no "Add 100 tables" and no `dev.add100` remain (`git grep -n "add100\|Add 100\|DEBUG_TABLES"` finds only task docs). `/dev/editor` still works under `pnpm dev`, and the editor, guests and export specs stay green. `/dev/editor` is 404 in production (covered by AC4).
+- [ ] **AC8 No secrets:** `git grep -n -i "service_role\|sb_secret"` matches only task docs that quote the command, `git ls-files | grep -i "\.env"` shows only `.env.local.example`, and `vercel.json` holds no secrets.
+- [ ] **AC9 Cleanup:** the README is rewritten (pnpm only, links to docs), the five SVGs are deleted and nothing references them, and `pnpm build` is green.
+- [ ] **AC10 Docs:** SETUP.md has the numbered Deploy section (manual steps, Redeploy rule, smoke command, cron check, pause/resume), and the PRD is v1.4 with the §8, §11 Q38 and §12 changes.
+- [ ] **AC11 Sign-off:** every PRD §17 item is checked by the owner on **two real phones** against the prod URL. *(human)*
 
 ## Definition of Done
-`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, plus the prod smoke test above.
+`pnpm lint && pnpm typecheck && pnpm test && pnpm build`, plus:
+- `pnpm e2e` (full local suite, BASE_URL unset) stays green, especially the editor, guests and export specs (D5).
+- `pnpm build && pnpm start` in one terminal, then `BASE_URL=http://localhost:3000 pnpm exec playwright test e2e/prod-smoke.spec.ts` passes. The dev-ref check is skipped on localhost.
+- The same spec run against the live URL **before merge**: everything passes except check 7 (`/api/keep-alive` is 404 until 009 is deployed). Record the result in Notes. The full pass against prod is AC4, after merge.
 
-## Manual steps (human)
-1. Push the repo to GitHub. On vercel.com, sign up (Hobby, free) and use New Project → Import the repo (Next.js is auto-detected).
-2. Environment Variables (Production): set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the **prod** Supabase project. Do **not** set `E2E_TEST_LOGIN`.
-3. Deploy, and note the URL `https://<app>.vercel.app`.
-4. Supabase (prod) → Auth → URL Configuration: set Site URL to `https://<app>.vercel.app` and add `https://<app>.vercel.app/**` to Redirect URLs. Keep the localhost entry.
-5. Google Cloud → OAuth client → Authorized JavaScript origins: add `https://<app>.vercel.app`. The redirect URI stays the Supabase callback.
-6. Run the PRD §17 checklist on two phones.
+## Implementation steps (agent)
+1. `git switch -c task/009-deploy` from `master`. Record `git rev-parse HEAD` in `## Notes`. Confirm the human finished the "Before the agent" manual steps (ask for the live URL if Notes doesn't have it).
+2. Read everything in "Read first".
+3. Write the tests first: `e2e/prod-smoke.spec.ts`, `app/api/keep-alive/route.test.ts` and the `vercel.json` test. Commit `test(009): …`.
+4. `playwright.config.ts`: the BASE_URL mode (§2).
+5. `app/api/keep-alive/route.ts` + `vercel.json` (§3). Check in the `pnpm build` output that the route is dynamic.
+6. Remove the debug fill (§4).
+7. README, `public/` SVGs, SETUP.md Deploy section, PRD v1.4 (§5).
+8. Run the DoD above. Commit `feat(009): …` and `docs(009): …`. Include `AGENTS.md` if `next dev` rewrote it. **Do not push** (D11).
+9. Write Notes: the starting revision, the live URL, the pre-merge smoke result, where the vercel test lives, and any Vercel build quirk (pnpm or Node version).
+
+## Prerequisites and manual steps (human)
+
+### Before the agent starts (on today's `master`)
+1. **Supabase prod project:** supabase.com → New project (Free, default region). Note its URL (`https://<prod-ref>.supabase.co`) and its **publishable** key. Never copy a secret or service-role key.
+2. Prod SQL Editor → run all of `supabase/migrations/0001_patterns.sql`, then `supabase/tests/rls.sql`. Expect `PASS: …`.
+3. Prod → Authentication → Providers: **Google on**, with the same Client ID and secret as dev. Check that **Email is off**.
+4. Google Cloud → the existing OAuth client → Authorized redirect URIs: **add** `https://<prod-ref>.supabase.co/auth/v1/callback` (keep the dev one). Check that the consent screen is **Published**.
+5. **Vercel:** sign up (Hobby) → New Project → Import `muric-cmd/table-pattern-maker` → production branch `master`. Next.js is auto-detected.
+   - Before the first deploy, set Environment Variables (Production): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the **prod** project. Add nothing else (no `E2E_*`).
+   - Node.js version (Settings → Build): the newest offered, closest to local `node -v` (26.x).
+   - If the build log shows the wrong pnpm version or a lockfile error, add the env var `ENABLE_EXPERIMENTAL_COREPACK=1` (the repo pins `pnpm@12.29.0` in `packageManager`) and redeploy. Write this down in Notes.
+6. Deploy and note the URL `https://<app>.vercel.app`. Turn off **Preview deployments** (D3).
+7. Prod Supabase → Authentication → URL Configuration: Site URL `https://<app>.vercel.app`, and Redirect URLs `https://<app>.vercel.app/**`. No localhost entry is needed on the prod project.
+8. Google Cloud → the same OAuth client → Authorized JavaScript origins: **add** `https://<app>.vercel.app`.
+9. On the live URL: Continue with Google → `/patterns` → Sign out → `/`. Paste the live URL into this file's `## Notes` for the agent.
+
+### After review (`.QA.md`)
+10. Merge `task/009-deploy` into `master` and push. Wait for the Vercel production deploy to go green.
+11. `BASE_URL=https://<app>.vercel.app pnpm exec playwright test e2e/prod-smoke.spec.ts` → all pass (AC4).
+12. Vercel → Settings → Cron Jobs: `/api/keep-alive` is listed. Click **Run** and check that the log shows 200 (AC6).
+13. Run the PRD §17 checklist on two phones (AC11). Then rename this file to `.DONE.md`.
+14. *(Follow-up, not blocking)* About 8 days later, check that the prod Supabase dashboard shows no "paused" banner. If it paused anyway, resume it and note that the keep-alive isn't counted as activity.
+
+## Risks
+| Risk | Mitigation |
+|---|---|
+| `NEXT_PUBLIC_*` vars missing or wrong at build time | They are set before the first deploy (step 5). Smoke check 2 fails if the bundle points at dev. `supabaseEnv()` throws loudly if they are missing. Redeploy after any change. |
+| OAuth redirect mismatch on prod | Steps 4, 7 and 8, plus the sign-in check in step 9, all happen before the agent starts (D4). |
+| Vercel's pnpm/Node differs from local (pnpm 12, Node 26) | The corepack env var fallback and the Node version setting (step 5). |
+| Keep-alive not counted as activity by Supabase | Follow-up check in step 14. Manual resume stays documented in SETUP.md. |
+| `BASE_URL` accidentally points the dev-only specs at prod | `testMatch` limits BASE_URL mode to `prod-smoke` (§2). |
+
+## Notes
