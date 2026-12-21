@@ -16,20 +16,22 @@ import {
 import { t } from "@/lib/i18n";
 import { createObject } from "@/lib/pattern/ops";
 import { isTable, type ObjectKind, type PatternDoc, type PatternObject } from "@/lib/pattern/schema";
-import { ActionBar } from "./ActionBar";
-import { AreaDialog } from "./AreaDialog";
 import { ROOM_ID, type TapTarget } from "./canvasTypes";
-import { DeleteObjectDialog } from "./DeleteObjectDialog";
-import { RotateHint } from "./RotateHint";
-import { SelectionBar } from "./SelectionBar";
-import { TableSheet } from "./TableSheet";
-import { Toolbar } from "./Toolbar";
 import { useCommit } from "./useCommit";
 import { useStageSize } from "./useStageSize";
 import { ZoomControls } from "./ZoomControls";
 
 // Konva touches `window` on import, so the canvas is client-only and code-split.
 const EditorCanvas = dynamic(() => import("./EditorCanvas").then((m) => m.EditorCanvas), { ssr: false });
+
+// 007 D10: edit-only parts are split out, so the read-only viewer never loads them. SSR stays on for the creator.
+// Each one renders as soon as the editor mounts in edit mode: a part first rendered later (on a tap) would
+// suspend up to the page's Suspense boundary. That is why the toolbar and selection bar share EditorBar.
+const EditorBar = dynamic(() => import("./EditorBar").then((m) => m.EditorBar));
+const TableSheet = dynamic(() => import("./TableSheet").then((m) => m.TableSheet));
+const AreaDialog = dynamic(() => import("./AreaDialog").then((m) => m.AreaDialog));
+const DeleteObjectDialog = dynamic(() => import("./DeleteObjectDialog").then((m) => m.DeleteObjectDialog));
+const RotateHint = dynamic(() => import("./RotateHint").then((m) => m.RotateHint));
 
 export type EditorProps = {
   doc: PatternDoc;
@@ -145,35 +147,34 @@ export function Editor({ doc, onChange, readOnly = false, onTableTap }: EditorPr
         />
       </div>
       {!readOnly && (
-        <ActionBar>
-          {selectedKind ? (
-            <SelectionBar
-              kind={selectedKind}
-              onEdit={() => setEditingArea(true)}
-              onRotate={() => selectedObj && commit({ type: "rotate90", id: selectedObj.id })}
-              onDelete={() => setDeleting(selectedObj)}
-              onDone={() => setSelectedId(null)}
-            />
-          ) : (
-            <Toolbar onAdd={add} />
-          )}
-        </ActionBar>
+        <EditorBar
+          selectedKind={selectedKind}
+          onAdd={add}
+          onEdit={() => setEditingArea(true)}
+          onRotate={() => selectedObj && commit({ type: "rotate90", id: selectedObj.id })}
+          onDelete={() => setDeleting(selectedObj)}
+          onDone={() => setSelectedId(null)}
+        />
       )}
-      <DeleteObjectDialog obj={deleting} onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
-      <AreaDialog
-        area={selectedObj?.kind === "area" ? selectedObj : null}
-        open={editingArea}
-        onOpenChange={setEditingArea}
-        onSave={(action) => commit(action)}
-      />
-      <TableSheet
-        doc={doc}
-        table={sheetTable}
-        open={sheetTable !== null}
-        onClose={() => setSheetId(null)}
-        commit={commit}
-        commitMany={commitMany}
-      />
+      {!readOnly && (
+        <>
+          <DeleteObjectDialog obj={deleting} onCancel={() => setDeleting(null)} onConfirm={confirmDelete} />
+          <AreaDialog
+            area={selectedObj?.kind === "area" ? selectedObj : null}
+            open={editingArea}
+            onOpenChange={setEditingArea}
+            onSave={(action) => commit(action)}
+          />
+          <TableSheet
+            doc={doc}
+            table={sheetTable}
+            open={sheetTable !== null}
+            onClose={() => setSheetId(null)}
+            commit={commit}
+            commitMany={commitMany}
+          />
+        </>
+      )}
     </div>
   );
 }

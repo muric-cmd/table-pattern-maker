@@ -5,10 +5,18 @@ import { PatternLoadError } from "@/components/editor/PatternLoadError";
 import { requireUser } from "@/lib/auth/requireUser";
 import { t } from "@/lib/i18n";
 import { PatternDocSchema } from "@/lib/pattern/schema";
+import type { ShareState } from "@/lib/pattern/share";
 import { PatternIdSchema } from "@/lib/pattern/title";
 import { createClient } from "@/lib/supabase/server";
 
-type PatternRow = { id: string; title: string; doc: unknown };
+type PatternRow = {
+  id: string;
+  title: string;
+  doc: unknown;
+  share_enabled: boolean;
+  share_token: string;
+  show_notes: boolean;
+};
 
 export default function PatternPage({ params }: PageProps<"/patterns/[id]">) {
   return (
@@ -25,7 +33,7 @@ async function PatternEditor({ params }: Pick<PageProps<"/patterns/[id]">, "para
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("patterns")
-    .select("id, title, doc")
+    .select("id, title, doc, share_enabled, share_token, show_notes")
     .eq("id", id)
     .maybeSingle<PatternRow>();
   if (error) {
@@ -41,5 +49,10 @@ async function PatternEditor({ params }: Pick<PageProps<"/patterns/[id]">, "para
     console.error("Stored pattern doc failed validation", { id, paths });
     return <PatternLoadError />;
   }
-  return <EditorPage id={data.id} title={data.title} initialDoc={parsed.data} />;
+  const initialShare: ShareState = {
+    shareEnabled: data.share_enabled,
+    shareToken: data.share_token,
+    showNotes: data.show_notes,
+  };
+  return <EditorPage id={data.id} title={data.title} initialDoc={parsed.data} initialShare={initialShare} />;
 }

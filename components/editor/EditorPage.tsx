@@ -7,10 +7,11 @@ import { DevTestHooks } from "@/components/dev/DevTestHooks";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useAutosave, type SaveError } from "@/lib/hooks/useAutosave";
 import type { PatternDoc } from "@/lib/pattern/schema";
+import type { ShareState } from "@/lib/pattern/share";
 import { Editor } from "./Editor";
 import { EditorHeader } from "./EditorHeader";
 
-type Props = { id: string; title: string; initialDoc: PatternDoc };
+type Props = { id: string; title: string; initialDoc: PatternDoc; initialShare: ShareState };
 
 const ERROR_TOAST: Record<SaveError, MessageKey> = {
   auth: "save.signedOut",
@@ -25,12 +26,13 @@ function showSaveError(reason: SaveError) {
 }
 
 /**
- * The creator's editor: owns `doc` and `title`. The props are initial values only, so a server
+ * The creator's editor: owns `doc`, `title` and `share`. The props are initial values only, so a server
  * re-render (rename, auth-cookie refresh) never replaces what is on screen.
  */
-export function EditorPage({ id, title: initialTitle, initialDoc }: Props) {
+export function EditorPage({ id, title: initialTitle, initialDoc, initialShare }: Props) {
   const [doc, setDoc] = useState(initialDoc);
   const [title, setTitle] = useState(initialTitle);
+  const [share, setShare] = useState(initialShare);
   const save = useCallback((next: PatternDoc) => saveDoc(id, next), [id]);
   const { status, retry, flush } = useAutosave(doc, save, { onError: showSaveError });
 
@@ -44,6 +46,8 @@ export function EditorPage({ id, title: initialTitle, initialDoc }: Props) {
         retry={retry}
         flush={flush}
         onRenamed={setTitle}
+        share={share}
+        onShareChange={setShare}
       />
       <main className="min-h-0 flex-1">
         <Editor doc={doc} onChange={setDoc} />
