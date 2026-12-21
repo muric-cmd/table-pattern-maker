@@ -181,3 +181,18 @@ A custom domain · analytics, monitoring or alerting · CI (103) · Preview depl
   - `/patterns` while signed out returns 307 to `/`.
   - GET `/auth/signout` returns 405.
   - Continue with Google goes through `imquxzbrorekzfbyrhli.supabase.co`, and owner sign-in lands on an empty `/patterns`.
+
+**Implementation (agent, 2026-12-21, branch `task/009-deploy`):**
+- **Where the vercel test lives:** `vercel.test.ts` at the repo root, next to `vercel.json`. It reads the file with `fs` (not a JSON import), so it checks the real file on disk.
+- **Keep-alive route:** `app/api/keep-alive/route.ts`. `pnpm build` lists it as `ƒ /api/keep-alive` (dynamic). On a 503 it logs only the error `code`, never the message (same as the viewer). The unit test runs in the `node` Vitest environment (`// @vitest-environment node`) so it uses Node's real `Response`.
+- **Smoke spec, localhost rule:** the "not the dev ref" check is skipped when `BASE_URL`'s host is `localhost`, `127.0.0.1` or `[::1]`. A first draft checked `page.url()` instead, which fails because the browser has already gone to Supabase by then; fixed in the `feat(009)` commit.
+- **Smoke spec, check 4:** it reads every `meta[name="robots"]` tag and passes if any one contains `noindex` (the viewer layout and Next's not-found can both add one).
+- **Playwright config:** `BASE_URL` counts as set only when non-empty. In BASE_URL mode `testMatch` is `/prod-smoke\.spec\.ts$/` and there is no `webServer`.
+- **README:** shows the real live URL instead of a placeholder, since it was known. The prod smoke command is given in PowerShell (the owner's shell); SETUP.md gives both PowerShell and Bash. Note that `$env:BASE_URL` stays set in that PowerShell window, so the README command clears it afterwards (a leftover value would only make `pnpm e2e` run the smoke spec, never point dev specs at prod).
+- **`public/`:** (the deletions landed in the `feat(009)` commit, not `docs(009)`) after deleting the five SVGs the folder is empty, so Git no longer tracks it. The favicon is `app/favicon.ico`, which is untouched.
+- **SETUP.md:** the old "Production (done in task 009)" checklist became "## 9. Deploy (production)": the one-time steps as actually done (incl. "Only build production" for previews), the Redeploy rule, shipping, the smoke command, the cron check, and pause/resume.
+- **PRD v1.4:** version row, §8 `/api/keep-alive` row, §11 Q38, §12 Supabase-pause mitigation. No FR changed.
+- **Vercel build quirks:** none so far (per the pre-implementation notes: Node 26.x, no corepack fallback needed). `vercel.json` has never been deployed yet, so whether Hobby accepts the cron is confirmed only after merge (AC6).
+- **Pre-merge smoke run against the live URL** (`BASE_URL=https://table-pattern-maker.vercel.app`, today's prod built from `929890c`): **18 passed, 3 failed**. The 3 failures are check 7 in each project: `/api/keep-alive` returns 404 because 009 isn't deployed yet, as the DoD expects. Check 2 passed on the live URL, so the bundle points at the prod ref, not dev.
+- **Local production build smoke** (`pnpm build && pnpm start`, `BASE_URL=http://localhost:3000`): **21 passed** (7 checks × 3 projects).
+- **Open owner decision (carried over):** the Google consent screen is still in **Testing**. Until it is Published, only listed test users can sign in on prod, which matters for the §17 run if phone 1 uses a different Google account.

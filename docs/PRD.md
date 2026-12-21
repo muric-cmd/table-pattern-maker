@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.3 (2026-12-20): turning sharing off retires the link, off and regenerate both confirm, Share saves first (Q37) · 1.2 (2026-12-16): editor auto-retries saves, rename from the header, no Share stub (Q36) · 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
+| Version | 1.4 (2026-12-21): production deploy, daily keep-alive cron at `/api/keep-alive`, debug fill removed (Q38) · 1.3 (2026-12-20): turning sharing off retires the link, off and regenerate both confirm, Share saves first (Q37) · 1.2 (2026-12-16): editor auto-retries saves, rename from the header, no Share stub (Q36) · 1.1 (2026-12-15): PDF + Excel export replace .txt + .docx (Q35) |
 | Status | Approved for build |
 | Owner | Project owner (creator of the 18th birthday event) |
 | Delivery model | Spec-driven, **one AI agent per task** (see `docs/tasks/`) |
@@ -156,6 +156,7 @@ Rules:
 | `/patterns` | signed-in | Dashboard |
 | `/patterns/[id]` | owner | Editor |
 | `/v/[token]` | public | Viewer |
+| `/api/keep-alive` | public | Daily Vercel Cron ping that keeps Supabase Free from pausing |
 | `proxy.ts` | — | Session refresh + guard (Next 16 replaces `middleware` with `proxy`) |
 
 ## 9. Tech stack (all free)
@@ -212,6 +213,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 | Q35 | PDF + Excel replace .txt/.docx (2026-12-15) |
 | Q36 | Editor: auto-retry saves, rename from header, no Share stub (2026-12-16) |
 | Q37 | Sharing: off retires the link, both off and regenerate confirm, token made in the Server Action, no 0002 migration (2026-12-20) |
+| Q38 | Deploy: separate prod Supabase project, auto-deploy master with previews off, daily keep-alive cron, debug fill removed (2026-12-21) |
 
 ## 12. Risks & trade-offs
 | Risk | Impact | Mitigation |
@@ -222,7 +224,7 @@ The owner is a JS/React developer. The stack is Next.js + Supabase + shadcn. The
 | "Why won't it move?" (no-overlap rule) | Medium | Visible snap-back + toast |
 | Autosave last-write-wins | Low | Single-device assumption A3 |
 | The link exposes guest names to anyone holding it | Medium | Sharing off by default, off switch, regenerate, noindex |
-| Supabase Free pauses after ~1 week idle | Low | Open the dashboard to resume |
+| Supabase Free pauses after ~1 week idle | Low | Daily keep-alive cron (Q38); resume by hand if it still pauses |
 | Google-only login blocks automated E2E | Medium | Assumption A8: separate dev project with an email test user |
 
 ---

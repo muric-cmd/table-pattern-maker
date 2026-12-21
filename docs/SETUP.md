@@ -1,6 +1,6 @@
 # Setup
 
-How to get Table Pattern Maker running against the **dev** Supabase project (`juitvdkutbszprujluuu`), and how to set up **production** later (task 009).
+How to get Table Pattern Maker running against the **dev** Supabase project (`juitvdkutbszprujluuu`), and how the **production** deploy is set up (task 009, section 9).
 
 Never use a service-role or secret key anywhere. The app only needs the project URL and the **publishable** key, and both are public by design.
 
@@ -86,12 +86,43 @@ Open `http://localhost:3000`, tap **Continue with Google**, pick an account, and
 
 ---
 
-## Production (done in task 009)
-- [ ] Create a new Supabase project for production (Free plan). Note its URL and **publishable** key.
-- [ ] SQL Editor → run `supabase/migrations/0001_patterns.sql`. Optionally run `supabase/tests/rls.sql` (it rolls back).
-- [ ] Google Cloud Console → the same OAuth client → add the prod callback as a second **Authorized redirect URI**: `https://<prod-ref>.supabase.co/auth/v1/callback`, and add the Vercel URL to **Authorized JavaScript origins**.
-- [ ] Prod Supabase → Providers → **Google**: enable it with the same Client ID and secret.
-- [ ] Prod Supabase → **Email provider stays OFF**.
-- [ ] Prod Supabase → URL Configuration: Site URL = the Vercel production URL, Redirect URLs = `https://<vercel-url>/**`.
-- [ ] Vercel → Project → Settings → Environment Variables (Production): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the **prod** project. No other Supabase keys.
-- [ ] Never connect the Supabase MCP to the prod project.
+## 9. Deploy (production)
+Production is `https://table-pattern-maker.vercel.app` (Vercel Hobby) on its own **prod** Supabase project (`imquxzbrorekzfbyrhli`). Vercel builds and deploys **production from `master` only**, through its Git integration. Preview deployments are off, so no build ever runs without the prod env vars. The dev project gets no Vercel URLs.
+
+### One-time setup (done 2026-12-21)
+1. **Supabase prod project** (Free, default region). Note its URL `https://<prod-ref>.supabase.co` and its **publishable** key. Never copy a secret or service-role key.
+2. Prod **SQL Editor** → run all of `supabase/migrations/0001_patterns.sql`, then `supabase/tests/rls.sql`. Expect `PASS: all RLS and get_shared_pattern checks succeeded`.
+3. Prod → **Authentication → Sign In / Providers**: **Google on**, with the same Client ID and secret as dev. **Email stays off** (production is Google-only; email test users exist on dev only).
+4. **Google Cloud → the same OAuth client → Authorized redirect URIs**: add `https://<prod-ref>.supabase.co/auth/v1/callback` and keep the dev one. Anyone outside the test-user list can sign in only once the consent screen is **Published** (section 1).
+5. **Vercel** → New Project → import the GitHub repo → production branch `master`. Next.js is detected automatically.
+   - Before the first deploy, **Settings → Environment Variables** (Production only): `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the **prod** project. Add nothing else (no `E2E_*`, no secret keys).
+   - **Settings → Build and Deployment → Node.js version**: the newest offered (26.x).
+   - If the build log shows the wrong pnpm version or a lockfile error, add the env var `ENABLE_EXPERIMENTAL_COREPACK=1` (the repo pins pnpm in `packageManager`) and redeploy. It was not needed so far.
+6. Deploy, then turn previews off: **Settings → Build and Deployment → Ignored Build Step → "Only build production"**.
+7. Prod Supabase → **Authentication → URL Configuration**: Site URL `https://table-pattern-maker.vercel.app`, Redirect URLs `https://table-pattern-maker.vercel.app/**`. No localhost entry.
+8. **Google Cloud → the same OAuth client → Authorized JavaScript origins**: add `https://table-pattern-maker.vercel.app`.
+9. On the live URL: **Continue with Google** → `/patterns` → **Sign out** → `/`.
+
+Never connect the Supabase MCP to the prod project.
+
+### Changing an env var needs a Redeploy
+`NEXT_PUBLIC_*` values are **inlined into the JavaScript at build time**. After you change one in Vercel, open **Deployments → the latest production deployment → ⋯ → Redeploy**. Saving the variable alone changes nothing on the live site.
+
+### Shipping a change
+Merge into `master` and push. Vercel builds and deploys production by itself. Watch it go green under **Deployments**.
+
+### Production smoke test
+Public checks only (no sign-in): landing page, the Google button goes to the **prod** Supabase project, signed-out redirect, `/v/<bad-token>` message + `noindex`, `/dev/editor` is 404, `GET /auth/signout` is 405, and `/api/keep-alive` answers `{ "ok": true }`. It runs in all three Playwright browser profiles.
+
+PowerShell:
+```powershell
+$env:BASE_URL="https://table-pattern-maker.vercel.app"; pnpm exec playwright test e2e/prod-smoke.spec.ts; Remove-Item Env:BASE_URL
+```
+Bash: `BASE_URL=https://table-pattern-maker.vercel.app pnpm exec playwright test e2e/prod-smoke.spec.ts`
+
+With `BASE_URL` set, Playwright runs **only** `prod-smoke.spec.ts` and starts no dev server, so the dev specs can never hit production. Without it, `pnpm e2e` works as before and the smoke spec skips. To try it against a local production build, run `pnpm build` and `pnpm start` in one terminal and use `BASE_URL=http://localhost:3000` (the "not the dev project" check is skipped on localhost).
+
+### Keep-alive cron (Supabase Free pausing)
+Supabase Free pauses a project after about a week without activity. `vercel.json` schedules a **Vercel Cron** job once a day (06:00 UTC; daily is the Hobby maximum, and Hobby may fire it any time within that hour) that calls `GET /api/keep-alive`. The route makes one `get_shared_pattern` call with a token no pattern has, so it touches no real data. It needs no secret. Vercel runs crons only on **production** deployments.
+- **Check it:** Vercel → Project → **Settings → Cron Jobs** lists `/api/keep-alive` (daily). Click **Run**, then open its logs: the request should return 200. Opening `https://table-pattern-maker.vercel.app/api/keep-alive` in a browser shows `{"ok":true}`. `{"ok":false}` (503) means the database didn't answer.
+- **If it paused anyway:** the Supabase dashboard shows a "paused" banner on the project and the live site can't load patterns. Open the prod project → **Resume project** and wait a few minutes. Nothing is lost. A pause despite the cron means Supabase doesn't count the ping as activity: write that down in the 009 task Notes.

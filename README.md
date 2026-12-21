@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Table Pattern Maker
 
-## Getting Started
+A mobile-first web app for event seating. A creator signs in with Google, draws the venue (room, walls, areas), places round and rectangular tables, types in the guests, and shares a view-only link. Viewers need no account: they tap a table to see who sits there and download the guest list as PDF or Excel.
 
-First, run the development server:
+**Live:** https://table-pattern-maker.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Commands (pnpm only)
+```sh
+pnpm install     # install dependencies
+pnpm dev         # dev server on http://localhost:3000 (pnpm dev -H 0.0.0.0 to test on a phone over LAN)
+pnpm test        # unit tests (Vitest)
+pnpm e2e         # end-to-end tests (Playwright, starts pnpm dev)
+pnpm lint
+pnpm typecheck
+pnpm build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Production smoke test against the live site (PowerShell):
+```powershell
+$env:BASE_URL="https://table-pattern-maker.vercel.app"; pnpm exec playwright test e2e/prod-smoke.spec.ts; Remove-Item Env:BASE_URL
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Docs
+- [`docs/PRD.md`](docs/PRD.md): what the app does (source of truth)
+- [`docs/SETUP.md`](docs/SETUP.md): local setup, Supabase, Google sign-in and the production deploy
+- [`docs/tasks/README.md`](docs/tasks/README.md): how the work is split into tasks
