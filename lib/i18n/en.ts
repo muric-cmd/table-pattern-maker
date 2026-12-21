@@ -106,7 +106,6 @@ export const en = {
   "sheet.nameRequired": "A guest needs a name. Tap Remove to delete them.",
   "sheet.saveFailed": "Couldn't save that",
   "dev.readOnly": "Read-only",
-  "dev.add100": "Add 100 tables",
   "dev.exportNotes": "Notes in export",
   "export.table": "Table no.",
   "export.guests": "Guests:",

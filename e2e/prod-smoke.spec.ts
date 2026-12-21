@@ -11,9 +11,8 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 test.skip(!BASE_URL, "Set BASE_URL to run the production smoke checks.");
 
-function isLocalhost(url: string): boolean {
-  return LOCAL_HOSTS.has(new URL(url).hostname);
-}
+/** A local production build uses the dev project on purpose, so the "not dev" check only runs on a real host. */
+const ON_LOCALHOST = BASE_URL ? LOCAL_HOSTS.has(new URL(BASE_URL).hostname) : false;
 
 test("/ loads and shows the Continue with Google button", async ({ page }) => {
   const response = await page.goto("/");
@@ -34,7 +33,7 @@ test("the button heads to the prod Supabase Google sign-in", async ({ page }) =>
   const url = new URL(request.url());
   expect(url.pathname).toBe("/auth/v1/authorize");
   expect(url.searchParams.get("provider")).toBe("google");
-  if (!isLocalhost(page.url())) {
+  if (!ON_LOCALHOST) {
     // Proves Vercel inlined the prod NEXT_PUBLIC_* values, not the dev ones.
     expect(url.hostname.split(".")[0]).not.toBe(DEV_REF);
   }
