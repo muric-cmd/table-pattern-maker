@@ -198,3 +198,45 @@ A custom domain · analytics, monitoring or alerting · CI (103) · Preview depl
 - **Open owner decision (carried over):** the Google consent screen is still in **Testing**. Until it is Published, only listed test users can sign in on prod, which matters for the §17 run if phone 1 uses a different Google account.
 - **Full local `pnpm e2e` (BASE_URL unset, dev server started by Playwright):** 125 passed, 23 skipped (the 21 prod-smoke tests skip as intended, plus existing skips), 2 failed. Both failures were in `share.spec.ts` ([desktop] "share, view, notes, regenerate…" and [mobile] "10. editor header…"). Re-run with `--last-failed`, both passed. This is the known caveat from 006/007 Notes (`dashboard.spec.ts` deletes user A's patterns while `share.spec.ts` runs in parallel), not a 009 change. The editor, guests and export specs were all green (D5).
 - **DoD:** `pnpm lint` exit 0 · `pnpm typecheck` exit 0 · `pnpm test` 35 files / 446 tests passed · `pnpm build` green, `/api/keep-alive` listed as `ƒ` (dynamic).
+
+## Review (2026-12-21)
+Diff reviewed: `898ad80...2dfc749` (merge-base with `master` = `898ad80`; the two earlier 009 commits only touch this file).
+
+**Checks run:** `pnpm typecheck` → exit 0 · `pnpm lint` → exit 0 · `pnpm test` → 35 files / 446 tests passed (incl. `app/api/keep-alive/route.test.ts` 3/3 and `vercel.test.ts` 2/2) · Supabase MCP (dev `juitvdkutbszprujluuu`, read-only transaction as `anon`): `get_shared_pattern('keep-alive') is null` → `true` · throwaway `scripts/verify.ts` (deleted): loaded `playwright.config.ts` in three modes, plus public GETs and a bundle scan of the live URL · `git grep` checks for AC7/AC8/AC9. Not run (too slow for review): `pnpm build`, `pnpm start`, Playwright.
+
+| AC | Verdict | Evidence / reason |
+|---|---|---|
+| AC1 Prod DB | MANUAL | The Supabase MCP is dev-only by rule, so the prod project can't be queried. Manual QA 1. |
+| AC2 Live | MANUAL (bundle part PASS) | verify script: live `GET /` → 200. The 11 JS chunks on `/` contain the prod ref `imquxzbrorekzfbyrhli` and **not** the dev ref, so Vercel inlined the prod values. Vercel settings (Git source, previews off, exactly two env vars) need the dashboard. Manual QA 2. |
+| AC3 OAuth | MANUAL | Real Google sign-in. Manual QA 3. |
+| AC4 Smoke | MANUAL | Can only run after merge and deploy. Pre-merge live state from the verify script: `/api/keep-alive` → 404 (expected, not deployed), `/dev/editor` → 404, `/v/xyz` → 200. Manual QA 5. |
+| AC5 Config modes | MANUAL (config part PASS) | verify script: `BASE_URL` unset or `""` → `baseURL http://localhost:3000`, `webServer 'pnpm dev'`, no `testMatch`. `BASE_URL=https://table-pattern-maker.vercel.app` → that `baseURL`, `testMatch /prod-smoke\.spec\.ts$/`, **no** `webServer`. All three projects in both modes. Whether `prod-smoke` actually reports as skipped needs a Playwright run. Manual QA 4. |
+| AC6 Keep-alive | MANUAL (unit part PASS) | `route.test.ts` 3/3 passed (200 `{ok:true}` + `no-store` + one RPC call with `p_token: 'keep-alive'`; 503 `{ok:false}` with no error text; 503 on throw). The dev RPC returns `null` for that token. `.next/app-path-routes-manifest.json` has `/api/keep-alive`, and `.next/prerender-manifest.json` doesn't list it. **But** that build (14:37) is the implementer's and is older than the `feat(009)` commit (14:39), so it is supporting evidence only. Build output, cron listing and the manual Run: Manual QA 4, 6. |
+| AC7 Debug fill gone | MANUAL (grep part PASS) | `git grep -n "add100\|Add 100\|DEBUG_TABLES"` → hits only in `docs/tasks/004-canvas-editor.DONE.md` and `docs/tasks/009-deploy.TODO.md`. `/dev/editor` under `pnpm dev` and the editor/guests/export specs need Playwright. Manual QA 4. |
+| AC8 No secrets | PASS | `git grep -n -i "service_role\|sb_secret"` → only task docs that quote the command (002, 007, 009). `git ls-files \| grep -i "\.env"` → only `.env.local.example`. `vercel.json` holds only the `crons` entry. |
+| AC9 Cleanup | MANUAL (grep part PASS) | `git ls-files public` → empty (the five SVGs are gone). `git grep -E "(file\|globe\|next\|vercel\|window)\.svg"` → only this task file's own spec line. README has no npm/yarn/bun and links `docs/PRD.md`, `docs/SETUP.md` and `docs/tasks/README.md`. A green `pnpm build` wasn't run in review. Manual QA 4. |
+| AC10 Docs | PASS | `grep` on `docs/SETUP.md`: `## 9. Deploy (production)` with numbered steps 1–9 plus `### Changing an env var needs a Redeploy`, `### Production smoke test` (PowerShell + Bash commands), and `### Keep-alive cron` (check + pause/resume). `grep` on `docs/PRD.md`: line 5 is v1.4 (2026-12-21), line 159 is the §8 `/api/keep-alive` row, line 216 is Q38, and line 227 is the new §12 mitigation. |
+| AC11 Sign-off | MANUAL | Two real phones. Manual QA 8. |
+
+**Confirmed defects:** none.
+
+**Uncertainties (not resolved, not assumed):**
+- Whether Next/Vercel keeps the route's own `Cache-Control: no-store` on the live response. The unit test checks the `Response` object only, and the smoke spec doesn't check headers. Manual QA 6 checks it.
+- Whether Supabase counts the keep-alive RPC as activity. The task already tracks this (step 14).
+- The Google consent screen is still in **Testing** (owner decision, carried over). The phone-1 account for §17 must be a listed test user or the screen must be Published.
+- Deviation accepted as recorded in Notes: the README shows the real live URL instead of a placeholder.
+
+## Manual QA
+1. **AC1:** Supabase dashboard → prod project `imquxzbrorekzfbyrhli` → SQL Editor → run `supabase/tests/rls.sql`. **Expected:** `PASS: all RLS and get_shared_pattern checks succeeded`. Then Authentication → Sign In / Providers. **Expected:** Google enabled and Email disabled.
+2. **AC2:** Vercel → project `table-pattern-maker` → Settings → Git: production branch `master`. Build and Deployment → Ignored Build Step: "Only build production". Environment Variables: **exactly** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, both Production, with the URL being `https://imquxzbrorekzfbyrhli.supabase.co`. **Expected:** all three as listed, and nothing else.
+3. **AC3:** In a desktop browser, open `https://table-pattern-maker.vercel.app` → Continue with Google → pick the owner account. **Expected:** you land on `/patterns` with an empty dashboard. Tap Sign out. **Expected:** you're back on `/` with the Google button.
+4. **AC5 / AC6 build / AC7 / AC9 (before merge, local):** In a fresh terminal with `BASE_URL` unset, run `pnpm build`. **Expected:** green, and the route list shows `ƒ /api/keep-alive` (dynamic, not `○`). Then run `pnpm e2e`. **Expected:** the dev server starts, the editor, guests and export specs pass, and every `prod-smoke.spec.ts` test shows as **skipped**. Then `pnpm dev`, open `http://localhost:3000/dev/editor`. **Expected:** the editor loads, with the Read-only and Notes-in-export switches and Export, and **no** "Add 100 tables" button.
+5. **AC4 (after merge):** Merge `task/009-deploy` into `master`, push, and wait for the Vercel production deploy to go green. Then in PowerShell: `$env:BASE_URL="https://table-pattern-maker.vercel.app"; pnpm exec playwright test e2e/prod-smoke.spec.ts; Remove-Item Env:BASE_URL`. **Expected:** 21 passed (7 checks × mobile, mobile-landscape, desktop), and no dev server starts.
+6. **AC6 (after merge):** Vercel → Settings → Cron Jobs. **Expected:** `/api/keep-alive` is listed with schedule `0 6 * * *`. Click **Run**, then open its logs. **Expected:** status 200. In PowerShell: `curl.exe -i https://table-pattern-maker.vercel.app/api/keep-alive`. **Expected:** `HTTP/... 200`, a `Cache-Control` header containing `no-store`, and body `{"ok":true}`.
+7. **Pause follow-up (about 2026-12-29, not blocking):** prod Supabase dashboard. **Expected:** no "paused" banner. If it paused, resume it and record that in Notes (task step 14).
+8. **AC11:** If phone 1 uses a Google account other than the owner's, first add it as a test user or Publish the consent screen. Then walk through every PRD §17 item with phone 1 as the creator and phone 2 as the viewer in a private window, both on `https://table-pattern-maker.vercel.app`. **Expected:** every item checks off. Then rename this file to `.DONE.md`.
+
+## Owner QA result (2026-12-21)
+- The owner reported Manual QA passed, and the task is marked done.
+- At commit time, `task/009-deploy` was not yet merged into `master`, and the live `GET /api/keep-alive` still returned 404. So steps 5 (prod smoke, 21 tests) and 6 (Cron Jobs listing, manual Run, `no-store` header) run right after the merge and deploy. If either fails, reopen 009.
+- Step 7 (pause check, about 2026-12-29) remains a non-blocking follow-up.
