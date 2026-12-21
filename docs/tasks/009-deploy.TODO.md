@@ -155,3 +155,27 @@ A custom domain · analytics, monitoring or alerting · CI (103) · Preview depl
 | `BASE_URL` accidentally points the dev-only specs at prod | `testMatch` limits BASE_URL mode to `prod-smoke` (§2). |
 
 ## Notes
+**Pre-implementation manual steps 1–9: done 2026-12-21 (owner + Claude in the in-app browser).**
+- Live URL: `https://table-pattern-maker.vercel.app` (Vercel project `table-pattern-maker`, team "muric-cmd's projects", Hobby). The first production deploy was built from `929890c`, so the `f2dd06f` plan commit was not deployed.
+- Prod Supabase: the already-existing, empty project "Table Pattern Maker" (`imquxzbrorekzfbyrhli`, eu-west-1, org "Code M") was reused instead of creating a new one (owner's choice; the account was near the free-project limit).
+  - `0001_patterns.sql` ran.
+  - `rls.sql` printed `PASS: all RLS and get_shared_pattern checks succeeded`.
+  - Google is ENABLED and Email is DISABLED.
+  - Site URL is `https://table-pattern-maker.vercel.app`. Redirect URLs: only `https://table-pattern-maker.vercel.app/**`.
+- Google OAuth client "Web client 1":
+  - JS origins: `http://localhost:3000` and `https://table-pattern-maker.vercel.app`.
+  - Redirect URIs: the dev and prod Supabase callbacks.
+  - The same client secret as dev is used, pasted by the owner.
+  - The consent screen is still **Testing** (not Published). The owner's sign-in works. Publishing is an open owner decision.
+- Vercel:
+  - Env vars, both Production only, both "Sensitive": `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+  - Node.js 26.x. The build worked without the corepack fallback.
+  - Previews are off via Settings → Build and Deployment → Ignored Build Step = "Only build production".
+  - The Supabase integration was **not** added.
+- Verified live:
+  - `/` returns 200 with the Google button.
+  - `/v/xyz` shows "This link is off or doesn't exist." plus `noindex`.
+  - `/dev/editor` returns 404.
+  - `/patterns` while signed out returns 307 to `/`.
+  - GET `/auth/signout` returns 405.
+  - Continue with Google goes through `imquxzbrorekzfbyrhli.supabase.co`, and owner sign-in lands on an empty `/patterns`.
