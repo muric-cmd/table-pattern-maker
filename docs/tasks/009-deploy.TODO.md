@@ -155,6 +155,8 @@ A custom domain · analytics, monitoring or alerting · CI (103) · Preview depl
 | `BASE_URL` accidentally points the dev-only specs at prod | `testMatch` limits BASE_URL mode to `prod-smoke` (§2). |
 
 ## Notes
+**Starting Git revision:** `898ad8048a2789d7f9cea5fc59f52e8174a8a414` (`master`, branched to `task/009-deploy` on 2026-12-21).
+
 **Pre-implementation manual steps 1–9: done 2026-12-21 (owner + Claude in the in-app browser).**
 - Live URL: `https://table-pattern-maker.vercel.app` (Vercel project `table-pattern-maker`, team "muric-cmd's projects", Hobby). The first production deploy was built from `929890c`, so the `f2dd06f` plan commit was not deployed.
 - Prod Supabase: the already-existing, empty project "Table Pattern Maker" (`imquxzbrorekzfbyrhli`, eu-west-1, org "Code M") was reused instead of creating a new one (owner's choice; the account was near the free-project limit).
